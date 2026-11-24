@@ -115,7 +115,7 @@ export async function extractBill(bytes: Buffer, mimeType: string): Promise<Extr
   if (!ai) throw new Error("Gemini API key not configured")
 
   const model = ai.getGenerativeModel({
-    model: "gemini-2.5-pro",
+    model: "gemini-3.5-flash-lite",
     generationConfig: { responseMimeType: "application/json", temperature: 0 },
   })
 
