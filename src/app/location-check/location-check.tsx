@@ -11,8 +11,22 @@ export function LocationCheck() {
   const [state, setState] = useState<State>("checking")
   const [distance, setDistance] = useState<number | null>(null)
 
-  const run = useCallback(() => {
+  const goNext = useCallback(() => {
+    const next = new URLSearchParams(window.location.search).get("next") || "/"
+    // Only same-site paths — never bounce to an outside address
+    window.location.replace(next.startsWith("/") && !next.startsWith("//") ? next : href("/"))
+  }, [href])
+
+  const run = useCallback(async () => {
     setState("checking")
+    // Admins (and an unset factory location) pass without ever asking for GPS
+    try {
+      const probe = await fetch(href("/api/geo/verify"), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ probe: true }),
+      })
+      const pj = await probe.json().catch(() => ({}))
+      if (probe.ok && pj.ok) return goNext()
+    } catch { /* fall through to the GPS check */ }
     if (!navigator.geolocation) return setState("denied")
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -24,9 +38,7 @@ export function LocationCheck() {
           })
           const json = await res.json().catch(() => ({}))
           if (res.ok && json.ok) {
-            const next = new URLSearchParams(window.location.search).get("next") || "/"
-            // Only same-site paths — never bounce to an outside address
-            window.location.replace(next.startsWith("/") && !next.startsWith("//") ? next : href("/"))
+            goNext()
             return
           }
           if (json.reason === "outside") { setDistance(json.distance ?? null); setState("outside") }
@@ -39,7 +51,7 @@ export function LocationCheck() {
       (err) => setState(err.code === err.PERMISSION_DENIED ? "denied" : "weak"),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     )
-  }, [href])
+  }, [href, goNext])
 
   useEffect(() => { run() }, [run])
 

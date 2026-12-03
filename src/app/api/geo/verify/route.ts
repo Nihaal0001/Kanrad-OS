@@ -30,8 +30,10 @@ export async function POST(request: NextRequest) {
   const loc = (setting?.value ?? null) as FactoryLocation | null
   if (!isGateActive(loc)) return issue()
 
-  let body: { lat?: unknown; long?: unknown; accuracy?: unknown } = {}
+  let body: { lat?: unknown; long?: unknown; accuracy?: unknown; probe?: unknown } = {}
   try { body = await request.json() } catch { /* treated as no reading */ }
+  // Probe: "does this person need a GPS reading at all?" — answered without logging a block
+  if (body.probe === true) return NextResponse.json({ ok: false, needLocation: true })
   const verdict = checkInsideFactory(loc, Number(body.lat), Number(body.long), Number(body.accuracy ?? 0))
   if (verdict.ok) return issue()
 
