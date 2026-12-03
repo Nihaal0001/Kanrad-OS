@@ -18,8 +18,8 @@ export const clientConfig = {
   bomPrefix: "KH-BOM",
   creditNotePrefix: "KH-CN",
   shipmentPrefix: "KH-SHP",
-  // Cookers portal numbers use KC- instead of KH- (same formats), so a number is never issued twice
-  cookerPrefixes: { order: "KC-ORD", invoice: "KC-INV", purchaseOrder: "KC-PO", creditNote: "KC-CN", shipment: "KC-SHP" },
+  // Cookers portal numbers use KHCO- instead of KH- (same formats), so a number is never issued twice
+  cookerPrefixes: { order: "KHCO-ORD", invoice: "KHCO-INV", purchaseOrder: "KHCO-PO", creditNote: "KHCO-CN", shipment: "KHCO-SHP" },
 
   // Colors — primary hex used in PDFs and email HTML
   primaryHex: "#1a3aaa", // Navy blue (from Kanrad logo)

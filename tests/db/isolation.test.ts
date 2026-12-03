@@ -50,11 +50,11 @@ test("a cooker write is invisible to Houseware, and stock triggers stay in their
   assert.equal((await get("public", "stock_transactions?select=id")).length, before, "cooker stock entry leaked into public")
 })
 
-test("document numbers: Houseware is KH-, Cookers is KC- (separate series)", { skip }, async () => {
+test("document numbers: Houseware is KH-, Cookers is KHCO- (separate series)", { skip }, async () => {
   const [coo] = await post("cooker", "purchase_orders", { supplier_name: "zz isolation" })
   assert.ok(coo?.id, JSON.stringify(coo))
   created.push(["cooker", `purchase_orders?id=eq.${coo.id}`])
-  assert.match(coo.po_number, /^KC-PO-\d{6}-\d{3}$/)
+  assert.match(coo.po_number, /^KHCO-PO-\d{6}-\d{3}$/)
 
   const [pub] = await post("public", "purchase_orders", { supplier_name: "zz isolation" })
   assert.ok(pub?.id, JSON.stringify(pub))
