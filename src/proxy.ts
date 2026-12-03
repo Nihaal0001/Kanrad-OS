@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { COOKER_PREFIX, PORTAL_HEADER, isCookerPath, stripPortalPrefix } from "@/lib/portal/shared"
 import { accessCookieName, hasValidAccessToken, makeAccessToken, ACCESS_TTL_SECONDS } from "@/lib/portal/access-cookie"
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   // The portal comes ONLY from the URL. Anything a client sends in x-portal is discarded.
   const cooker = isCookerPath(request.nextUrl.pathname)
   const pathname = stripPortalPrefix(request.nextUrl.pathname)
