@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { CheckCheck } from "lucide-react"
 
 import type { Notification } from "@/lib/supabase/types"

@@ -1,4 +1,6 @@
 import { FileDown } from "lucide-react"
+import { getPortal } from "@/lib/portal/server"
+import { portalHref } from "@/lib/portal/shared"
 
 import { getPayrolls, getWorkers, getPayrollRegister, updatePayrollStatus, deletePayroll } from "@/actions/hr"
 import { PageHeader } from "@/components/shared/page-header"
@@ -24,6 +26,7 @@ interface Props {
 }
 
 export default async function PayrollPage({ searchParams }: Props) {
+  const portal = await getPortal()
   const { month } = await searchParams
   const [payrolls, workers, register] = await Promise.all([
     getPayrolls(month ? { month } : undefined),
@@ -119,7 +122,7 @@ export default async function PayrollPage({ searchParams }: Props) {
                         ) : (
                           <Badge className="bg-emerald-100 text-emerald-700 text-xs font-medium">Paid</Badge>
                         )}
-                        <a href={`/api/payslip/${p.id}/pdf`} target="_blank" rel="noreferrer">
+                        <a href={portalHref(portal, `/api/payslip/${p.id}/pdf`)} target="_blank" rel="noreferrer">
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground">
                             <FileDown className="h-3.5 w-3.5" />
                           </Button>

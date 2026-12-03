@@ -13,12 +13,12 @@ import {
   IndianRupee,
   ScanLine,
 } from "lucide-react"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 
 import { getDashboardStats } from "@/actions/notifications"
 import { getRolePermissions } from "@/actions/users"
 import { getCurrentProfile } from "@/lib/auth-context"
-import { redirect } from "next/navigation"
+import { redirectTo } from "@/lib/portal/redirect"
 import { StatCard } from "@/components/shared/stat-card"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { PriorityIndicator } from "@/components/shared/priority-indicator"
@@ -81,7 +81,7 @@ export default async function DashboardPage() {
       : await getRolePermissions(profile.role)
     if (!permissions.includes("dashboard")) {
       const firstPage = permissions.map((p: string) => PERMISSION_FIRST_PAGE[p]).find(Boolean)
-      if (firstPage) redirect(firstPage)
+      if (firstPage) return redirectTo(firstPage)
     }
   }
 

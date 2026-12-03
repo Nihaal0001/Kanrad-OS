@@ -1,8 +1,8 @@
-# Feature Roadmap — Multi-Industry Manufacturing ERP
+# Feature Roadmap — KANRAD ERP
 
 ## Overview
 
-"Just Clothing" serves as the demo/template for garment manufacturing. The ERP is designed to be adapted for multiple industries (food, furniture, leather, pharma, electronics, etc.) via git branches per client.
+KANRAD ERP runs houseware manufacturing (Houseware portal) and the cookers division (Cookers portal, under `/cookers`) from one codebase and one Supabase project, with fully separate data per portal.
 
 This roadmap covers 20 features across 6 phases, prioritized from table-stakes to differentiators.
 
@@ -66,7 +66,7 @@ All pending migrations (00007, 00010, 00013) have been run.
 
 - **One repo**, client branches off `main`: `client/company-name`
 - Each client: own Supabase project + Vercel deployment
-- Branding: replace "JUST CLOTHING" (~15 files) + swap CSS color palette
+- Branding: KANRAD ERP (navy blue palette); Cookers portal is labelled with an orange banner
 - Production stages: adjust per industry
 - Bug fixes on `main` → merge to client branches
 - At 10+ clients: extract to `client.config.ts` for zero-code branding

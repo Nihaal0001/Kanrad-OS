@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Sparkles, AlertTriangle, Lightbulb, Bell, RefreshCw, Loader2, ArrowRight } from "lucide-react"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 
 import { generateInsights, refreshInsights, type Insight } from "@/actions/ai"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"

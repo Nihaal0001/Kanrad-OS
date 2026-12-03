@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Search, Calculator } from "lucide-react"
 
 import { Input } from "@/components/ui/input"

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { toast } from "sonner"
 
 import { updatePayrollTeaAllowance } from "@/actions/hr"

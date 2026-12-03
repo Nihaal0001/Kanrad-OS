@@ -1,5 +1,5 @@
 -- ============================================
--- JUST CLOTHING ERP — QR Attendance System
+-- KANRAD ERP — QR Attendance System
 -- Migration 00010
 -- ============================================
 

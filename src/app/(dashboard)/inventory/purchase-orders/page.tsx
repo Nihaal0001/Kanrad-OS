@@ -1,6 +1,6 @@
 export const revalidate = 60
 
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ShoppingCart, ClipboardCheck, Plus } from "lucide-react"
 
 import { getPurchaseOrders } from "@/actions/inventory"

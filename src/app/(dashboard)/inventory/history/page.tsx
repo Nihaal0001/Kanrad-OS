@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ArrowLeft, TrendingUp, TrendingDown, ArrowUpDown, RotateCcw } from "lucide-react"
 
 import { getAllStockTransactions } from "@/actions/inventory"

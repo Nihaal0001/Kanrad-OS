@@ -1,5 +1,5 @@
 -- =============================================
--- JUST CLOTHING ERP — Phase 1: Trust & Compliance
+-- KANRAD ERP — Phase 1: Trust & Compliance
 -- Audit Trail, HSN/SAC Codes, Journal & Ledger
 -- =============================================
 

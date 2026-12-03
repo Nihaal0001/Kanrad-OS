@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useCallback } from "react"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Plus } from "lucide-react"
 
 import {

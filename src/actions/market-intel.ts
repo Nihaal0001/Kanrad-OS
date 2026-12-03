@@ -1,6 +1,7 @@
 "use server"
 
-import { unstable_cache, revalidateTag } from "next/cache"
+import { revalidateTag } from "next/cache"
+import { unstable_cache } from "@/lib/portal/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { bomUnitCost } from "@/lib/costing"

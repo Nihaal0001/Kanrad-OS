@@ -1,5 +1,5 @@
 -- =============================================
--- JUST CLOTHING ERP — Phases 2 & 3
+-- KANRAD ERP — Phases 2 & 3
 -- Customers, Suppliers, Dispatch Details, Wastage
 -- =============================================
 

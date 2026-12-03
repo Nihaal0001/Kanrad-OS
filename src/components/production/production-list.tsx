@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ClipboardEdit } from "lucide-react"
 import { formatDate } from "@/lib/utils"
 import { PriorityIndicator } from "@/components/shared/priority-indicator"

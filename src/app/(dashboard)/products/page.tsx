@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Plus, Package, Calculator } from "lucide-react"
 
 import { getProducts } from "@/actions/bom"

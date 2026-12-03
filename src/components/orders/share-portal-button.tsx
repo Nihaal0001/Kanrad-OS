@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { usePortalHref } from "@/components/portal/portal-context"
 import { Share2, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -11,9 +12,10 @@ interface SharePortalButtonProps {
 
 export function SharePortalButton({ orderId, token }: SharePortalButtonProps) {
   const [copied, setCopied] = useState(false)
+  const portalHref = usePortalHref()
 
   function handleCopy() {
-    const url = `${window.location.origin}/portal/${orderId}/${token}`
+    const url = `${window.location.origin}${portalHref(`/portal/${orderId}/${token}`)}`
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)

@@ -2,7 +2,7 @@ import { getProducts } from "@/actions/bom"
 import { getCommodityHistory } from "@/actions/market-intel"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Plus } from "lucide-react"
 import { ProductCostingCalculator } from "@/components/products/product-costing-calculator"
 

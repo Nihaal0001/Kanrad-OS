@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { LogOut } from "lucide-react"
 
 import { getRolePermissions } from "@/actions/users"

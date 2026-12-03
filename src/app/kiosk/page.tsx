@@ -1,11 +1,13 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { usePortalHref } from "@/components/portal/portal-context"
+import { useRouter } from "@/lib/portal/navigation"
 import { QRCodeSVG } from "qrcode.react"
 import { QrCode, RefreshCw, ArrowLeft } from "lucide-react"
 
 export default function KioskPage() {
+  const portalHref = usePortalHref()
   const router = useRouter()
   const [token, setToken] = useState<string | null>(null)
   const [countdown, setCountdown] = useState(10)
@@ -29,7 +31,7 @@ export default function KioskPage() {
   const fetchToken = useCallback(async () => {
     if (document.visibilityState === "hidden") return
     try {
-      const res = await fetch("/api/kiosk/token")
+      const res = await fetch(portalHref("/api/kiosk/token"))
       const data = await res.json()
       setToken(data.token)
       setCountdown(Math.ceil(data.expiresIn / 1000))
@@ -39,7 +41,7 @@ export default function KioskPage() {
     } catch {
       timerRef.current = setTimeout(fetchToken, 2000)
     }
-  }, [startCountdown])
+  }, [startCountdown, portalHref])
 
   useEffect(() => {
     fetchToken()
@@ -63,7 +65,7 @@ export default function KioskPage() {
   }, [fetchToken, stopTimers])
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
-  const qrValue = token ? `${appUrl}/scan?token=${token}` : ""
+  const qrValue = token ? `${appUrl}${portalHref("/scan")}?token=${token}` : ""
 
   return (
     <div className="flex flex-col items-center gap-8 p-8">

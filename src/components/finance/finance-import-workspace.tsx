@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import {
   AlertTriangle,
   CheckCircle2,

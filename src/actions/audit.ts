@@ -2,6 +2,7 @@
 
 import { after } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { getPortal, runInPortal } from "@/lib/portal/server"
 import type { AuditAction } from "@/lib/validators/audit"
 
 // Re-export for other modules
@@ -29,13 +30,17 @@ export async function logAudit({
   // The audit write runs after the response is sent, so it never adds database
   // round trips (user lookup, profile lookup, insert) to the user's save.
   let supabase: Awaited<ReturnType<typeof createClient>>
+  let portal: Awaited<ReturnType<typeof getPortal>>
   try {
     supabase = await createClient()
+    // The deferred write has no request headers, so pin the portal now — a cooker action must
+    // never write its audit row into the Houseware log
+    portal = await getPortal()
   } catch {
     return
   }
 
-  const write = async () => {
+  const write = () => runInPortal(portal, async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser()
 
@@ -62,7 +67,7 @@ export async function logAudit({
     } catch {
       // Audit errors are silent — never block main operations
     }
-  }
+  })
 
   try {
     after(write)

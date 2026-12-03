@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo, useRef, Fragment } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { toast } from "sonner"
 import { Send, ChevronDown, ChevronRight, PackageOpen } from "lucide-react"
 

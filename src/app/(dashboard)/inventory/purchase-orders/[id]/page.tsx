@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 import { PageHeader } from "@/components/shared/page-header"
 import { PurchaseOrderDetail } from "@/components/inventory/purchase-order-detail"
 import { Button } from "@/components/ui/button"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ArrowLeft, Download } from "lucide-react"
 
 interface PurchaseOrderDetailPageProps {

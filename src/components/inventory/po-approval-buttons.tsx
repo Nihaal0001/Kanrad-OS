@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useRef, useEffect, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { toast } from "sonner"
 import { ChevronRight, ChevronLeft, Loader2 } from "lucide-react"
 import { approvePurchaseOrder, rejectPurchaseOrder } from "@/actions/inventory"

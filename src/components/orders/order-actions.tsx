@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { usePortalHref } from "@/components/portal/portal-context"
+import { useRouter } from "@/lib/portal/navigation"
 
 import { toast } from "sonner"
 import { updateOrderStatus, deleteOrder, duplicateOrder } from "@/actions/orders"
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Copy, FileDown, Printer, Trash2, Calculator } from "lucide-react"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 
 const statusTransitions: Record<string, { label: string; status: string }[]> = {
   draft: [{ label: "Confirm Order", status: "confirmed" }],
@@ -34,6 +35,7 @@ interface OrderActionsProps {
 }
 
 export function OrderActions({ order, hasCosting }: OrderActionsProps) {
+  const portalHref = usePortalHref()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -138,13 +140,13 @@ export function OrderActions({ order, hasCosting }: OrderActionsProps) {
 
         {(order.status === "dispatched" || order.status === "completed") && (
           <>
-            <a href={`/api/challan/${order.id}/pdf`} target="_blank" rel="noreferrer">
+            <a href={portalHref(`/api/challan/${order.id}/pdf`)} target="_blank" rel="noreferrer">
               <Button variant="outline" className="w-full">
                 <FileDown className="mr-2 h-4 w-4" />
                 Download Challan
               </Button>
             </a>
-            <a href={`/api/packing-slip/${order.id}/pdf`} target="_blank" rel="noreferrer">
+            <a href={portalHref(`/api/packing-slip/${order.id}/pdf`)} target="_blank" rel="noreferrer">
               <Button variant="outline" className="w-full">
                 <Printer className="mr-2 h-4 w-4" />
                 Print Packing Slip

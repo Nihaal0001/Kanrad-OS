@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
+import { usePortalHref } from "@/components/portal/portal-context"
+import { useRouter } from "@/lib/portal/navigation"
 import { AlertTriangle, Camera, ImagePlus, Loader2, PackagePlus, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -132,6 +133,7 @@ async function shrinkImage(file: File): Promise<Blob> {
 }
 
 export function ScanBillWorkspace({ customers }: Props) {
+  const portalHref = usePortalHref()
   const router = useRouter()
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
@@ -205,7 +207,7 @@ export function ScanBillWorkspace({ customers }: Props) {
       const blob = await shrinkImage(file)
       const form = new FormData()
       form.append("photo", new File([blob], "bill.jpg", { type: "image/jpeg" }))
-      const res = await fetch("/api/bill-scan/extract", { method: "POST", body: form })
+      const res = await fetch(portalHref("/api/bill-scan/extract"), { method: "POST", body: form })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json.error ?? (res.status === 504 ? "Reading the bill timed out — please try again." : "Could not read the bill"))
       const data = json as ExtractResponse

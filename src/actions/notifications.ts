@@ -1,6 +1,7 @@
 "use server"
 
-import { revalidatePath, unstable_cache } from "next/cache"
+import { revalidatePath } from "next/cache"
+import { unstable_cache } from "@/lib/portal/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 

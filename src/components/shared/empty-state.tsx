@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { type LucideIcon, PackageOpen } from "lucide-react"

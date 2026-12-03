@@ -1,5 +1,5 @@
 -- ============================================
--- JUST CLOTHING ERP — Phase 8: Auth + RLS
+-- KANRAD ERP — Phase 8: Auth + RLS
 -- ============================================
 -- Run this in your Supabase SQL Editor AFTER
 -- enabling Email auth in Authentication → Providers.

@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { AlertTriangle, RotateCcw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { usePortalHref } from "@/components/portal/portal-context"
 
 export default function ErrorBoundary({
   error,
@@ -12,6 +13,7 @@ export default function ErrorBoundary({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const href = usePortalHref()
   useEffect(() => {
     console.error(error)
   }, [error])
@@ -36,7 +38,7 @@ export default function ErrorBoundary({
           <RotateCcw className="h-4 w-4" />
           Try again
         </Button>
-        <Button variant="outline" onClick={() => (window.location.href = "/")}>
+        <Button variant="outline" onClick={() => (window.location.href = href("/"))}>
           Go to Dashboard
         </Button>
       </div>

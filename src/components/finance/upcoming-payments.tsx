@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, List, Scale } from "lucide-react"
 
 import type { UpcomingPayment } from "@/actions/upcoming-payments"

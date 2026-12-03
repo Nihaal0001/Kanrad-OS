@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 
 import type { TaskWithDetails } from "@/lib/supabase/types"

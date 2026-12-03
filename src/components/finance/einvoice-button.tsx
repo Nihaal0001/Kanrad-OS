@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { usePortalHref } from "@/components/portal/portal-context"
 import { FileJson, Copy, Check, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function EInvoiceButton({ invoiceId, invoiceNumber, status }: Props) {
+  const portalHref = usePortalHref()
   const [payload, setPayload] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -28,7 +30,7 @@ export function EInvoiceButton({ invoiceId, invoiceNumber, status }: Props) {
     if (payload) return
     setLoading(true)
     try {
-      const res = await fetch(`/api/einvoice/${invoiceId}/json`)
+      const res = await fetch(portalHref(`/api/einvoice/${invoiceId}/json`))
       if (!res.ok) throw new Error("Failed")
       const json = await res.json()
       setPayload(JSON.stringify(json, null, 2))

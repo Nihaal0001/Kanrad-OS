@@ -1,6 +1,6 @@
 "use server"
 
-import { redirect } from "next/navigation"
+import { redirectTo } from "@/lib/portal/redirect"
 import { createClient } from "@/lib/supabase/server"
 import { rateLimit } from "@/lib/rate-limit"
 
@@ -10,15 +10,15 @@ export async function login(formData: FormData) {
 
   // Rate limit: 5 attempts per minute per email
   if (!rateLimit(`login:${email}`, 5, 60_000)) {
-    redirect(`/auth/login?error=${encodeURIComponent("Too many login attempts. Please wait a minute and try again.")}`)
+    return redirectTo(`/auth/login?error=${encodeURIComponent("Too many login attempts. Please wait a minute and try again.")}`)
   }
 
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email, password })
 
   if (error) {
-    redirect(`/auth/login?error=${encodeURIComponent("Invalid email or password.")}`)
+    return redirectTo(`/auth/login?error=${encodeURIComponent("Invalid email or password.")}`)
   }
 
-  redirect("/")
+  return redirectTo("/")
 }

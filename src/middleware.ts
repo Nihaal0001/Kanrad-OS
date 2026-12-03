@@ -1,8 +1,27 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
+import { COOKER_PREFIX, PORTAL_HEADER, isCookerPath, stripPortalPrefix } from "@/lib/portal/shared"
+import { accessCookieName, hasValidAccessToken, makeAccessToken, ACCESS_TTL_SECONDS } from "@/lib/portal/access-cookie"
+
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+  // The portal comes ONLY from the URL. Anything a client sends in x-portal is discarded.
+  const cooker = isCookerPath(request.nextUrl.pathname)
+  const pathname = stripPortalPrefix(request.nextUrl.pathname)
+  const base = cooker ? COOKER_PREFIX : ""
+
+  // Cooker URLs are served by the same pages, rewritten to their root path with the portal header set
+  const respond = () => {
+    const headers = new Headers(request.headers) // read late so refreshed auth cookies are included
+    headers.delete(PORTAL_HEADER)
+    if (!cooker) return NextResponse.next({ request: { headers } })
+    headers.set(PORTAL_HEADER, "cooker")
+    const url = request.nextUrl.clone()
+    url.pathname = pathname
+    return NextResponse.rewrite(url, { request: { headers } })
+  }
+
+  let supabaseResponse = respond()
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,7 +33,7 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request })
+          supabaseResponse = respond()
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           )
@@ -26,20 +45,50 @@ export async function middleware(request: NextRequest) {
   // Refresh the session — IMPORTANT: do not remove this call
   const { data: { user } } = await supabase.auth.getUser()
 
-  const { pathname } = request.nextUrl
-
   // Public API routes that don't require authentication (add new ones here explicitly)
   const PUBLIC_API_ROUTES: string[] = ["/api/kiosk", "/api/cron", "/api/admin/revalidate", "/api/auth/login", "/api/auth/logout"]
   const isPublicApi = PUBLIC_API_ROUTES.some((r) => pathname.startsWith(r))
 
   // Not logged in → redirect to login (except for auth routes, kiosk, portal, scan, print, and explicitly public API routes)
   if (!user && !pathname.startsWith("/auth") && !pathname.startsWith("/kiosk") && !pathname.startsWith("/portal") && !pathname.startsWith("/scan") && !pathname.startsWith("/print") && !pathname.startsWith("/not-authorized") && !isPublicApi) {
-    return NextResponse.redirect(new URL("/auth/login", request.url))
+    return NextResponse.redirect(new URL(`${base}/auth/login`, request.url))
+  }
+
+  // Each portal admits only logins that have a profile in THAT portal, checked before any page or API
+  // runs (a layout check alone is too late — pages fetch their data in parallel with it).
+  //   Cookers:   must have an active cooker profile; any error denies.
+  //   Houseware: must have a Houseware profile; a lookup error lets the request through, as before.
+  const isOpenPath =
+    pathname.startsWith("/auth") || pathname.startsWith("/not-authorized") || pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/kiosk") || pathname.startsWith("/portal") || pathname.startsWith("/scan") ||
+    pathname.startsWith("/print") || isPublicApi
+  if (user && !isOpenPath) {
+    const portalName = cooker ? "cooker" : "houseware"
+    const cookieName = accessCookieName(portalName)
+    if (!(await hasValidAccessToken(request.cookies.get(cookieName)?.value, user.id, portalName))) {
+      let allowed: boolean
+      try {
+        const { data, error } = await supabase
+          .schema(cooker ? "cooker" : "public")
+          .from("profiles")
+          .select("is_active")
+          .eq("auth_id", user.id)
+          .maybeSingle()
+        if (error) allowed = !cooker
+        else allowed = cooker ? !!data && data.is_active !== false : !!data
+      } catch {
+        allowed = !cooker
+      }
+      if (!allowed) return NextResponse.redirect(new URL(`${base}/not-authorized`, request.url))
+      supabaseResponse.cookies.set(cookieName, await makeAccessToken(user.id, portalName), {
+        httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: ACCESS_TTL_SECONDS,
+      })
+    }
   }
 
   // Already logged in → redirect away from auth pages
   if (user && pathname.startsWith("/auth")) {
-    return NextResponse.redirect(new URL("/", request.url))
+    return NextResponse.redirect(new URL(base || "/", request.url))
   }
 
   return supabaseResponse

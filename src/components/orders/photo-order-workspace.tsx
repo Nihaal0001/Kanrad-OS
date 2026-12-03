@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
+import { usePortalHref } from "@/components/portal/portal-context"
+import { useRouter } from "@/lib/portal/navigation"
 import { AlertTriangle, Camera, Check, ImagePlus, Loader2, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -79,6 +80,7 @@ function needsReview(l: { match: LineMatch; quantity: number | null; confidence:
 }
 
 export function PhotoOrderWorkspace({ customers }: Props) {
+  const portalHref = usePortalHref()
   const router = useRouter()
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
@@ -106,7 +108,7 @@ export function PhotoOrderWorkspace({ customers }: Props) {
       const blob = await shrinkImage(file)
       const form = new FormData()
       form.append("photo", new File([blob], "order-sheet.jpg", { type: "image/jpeg" }))
-      const res = await fetch("/api/order-photo/extract", { method: "POST", body: form })
+      const res = await fetch(portalHref("/api/order-photo/extract"), { method: "POST", body: form })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
         throw new Error(json.error ?? (res.status === 504 ? "Reading the sheet timed out — please try again." : "Could not read the sheet"))
@@ -219,7 +221,7 @@ export function PhotoOrderWorkspace({ customers }: Props) {
               <ImagePlus className="h-4 w-4" /> Choose from gallery
             </Button>
             <Button type="button" variant="ghost" asChild>
-              <a href="/api/order-sheet/pdf" download>Download blank order sheet</a>
+              <a href={portalHref("/api/order-sheet/pdf")} download>Download blank order sheet</a>
             </Button>
           </div>
           {busy === "reading" && <p className="text-sm text-muted-foreground">Reading the sheet… this can take up to a minute.</p>}

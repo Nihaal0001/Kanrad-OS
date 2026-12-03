@@ -2,7 +2,7 @@
 
 import { circleLineFromKg, circleWeightFor, isCircleMaterial } from "@/lib/costing"
 import { useRef, useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { Controller, useForm, useFieldArray, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Plus, Trash2, Loader2, Check, ShoppingCart } from "lucide-react"

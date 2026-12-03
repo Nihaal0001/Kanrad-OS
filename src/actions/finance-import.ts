@@ -1,6 +1,8 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { bucketFor } from "@/lib/portal/shared"
+import { getPortal } from "@/lib/portal/server"
 
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -250,7 +252,7 @@ export async function uploadFinanceImportBatch(formData: FormData) {
 
       const { error: uploadError } = await admin
         .storage
-        .from(FINANCE_DOC_BUCKET)
+        .from(bucketFor(await getPortal(), FINANCE_DOC_BUCKET))
         .upload(storagePath, fileBuffer, {
           contentType: file.type,
           upsert: false,
@@ -270,7 +272,7 @@ export async function uploadFinanceImportBatch(formData: FormData) {
         return
       }
 
-      const fileUrl = admin.storage.from(FINANCE_DOC_BUCKET).getPublicUrl(storagePath).data.publicUrl
+      const fileUrl = admin.storage.from(bucketFor(await getPortal(), FINANCE_DOC_BUCKET)).getPublicUrl(storagePath).data.publicUrl
 
       try {
         const extracted = await extractFinanceDocument(file, context)

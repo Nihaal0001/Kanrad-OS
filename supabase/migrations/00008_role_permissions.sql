@@ -1,5 +1,5 @@
 -- ============================================
--- JUST CLOTHING ERP — Phase 8b: Role Permissions Table
+-- KANRAD ERP — Phase 8b: Role Permissions Table
 -- ============================================
 -- Moves role permissions from hardcoded constants
 -- into the database so they can be edited via the UI.

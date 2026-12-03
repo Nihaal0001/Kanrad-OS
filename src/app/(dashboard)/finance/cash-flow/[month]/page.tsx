@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { TrendingUp, TrendingDown, ArrowLeftRight, ArrowLeft } from "lucide-react"
 
 import { getCashFlowMonthDetail } from "@/actions/finance-reports"

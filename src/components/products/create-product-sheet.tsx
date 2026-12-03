@@ -2,7 +2,7 @@
 
 import { bomUnitCost, circlePieceWeightKg, defaultBomUnit } from "@/lib/costing"
 import { useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Plus, Trash2 } from "lucide-react"

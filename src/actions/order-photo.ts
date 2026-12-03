@@ -1,6 +1,8 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { bucketFor } from "@/lib/portal/shared"
+import { getPortal } from "@/lib/portal/server"
 import { createHash } from "crypto"
 import { z } from "zod"
 
@@ -49,7 +51,7 @@ export async function createOrderFromPhoto(input: PhotoOrderPayload) {
   const admin = createAdminClient()
 
   // Never trust the client's hash: recompute it from the stored file (this also proves the file exists)
-  const { data: file, error: fileError } = await admin.storage.from(BUCKET).download(payload.photoPath)
+  const { data: file, error: fileError } = await admin.storage.from(bucketFor(await getPortal(), BUCKET)).download(payload.photoPath)
   if (fileError || !file) return { error: "The uploaded photo could not be found — please upload it again." }
   const photoHash = createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex")
 
@@ -147,6 +149,6 @@ export async function discardOrderPhoto(photoPath: string) {
   const admin = createAdminClient()
   const { data: used } = await admin.from("orders").select("id").eq("source_photo_path", photoPath).limit(1)
   if (used?.length) return { success: false }
-  await admin.storage.from(BUCKET).remove([photoPath])
+  await admin.storage.from(bucketFor(await getPortal(), BUCKET)).remove([photoPath])
   return { success: true }
 }

@@ -2,6 +2,8 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 import { createClient } from "@/lib/supabase/server"
+import { bucketFor } from "@/lib/portal/shared"
+import { getPortal } from "@/lib/portal/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 // Streams the original order-sheet photo same-origin (the CSP blocks images
@@ -24,7 +26,7 @@ export async function GET(
   if (!order?.source_photo_path) return new Response("Not found", { status: 404 })
 
   const { data, error } = await createAdminClient()
-    .storage.from("order-photos")
+    .storage.from(bucketFor(await getPortal(), "order-photos"))
     .download(order.source_photo_path)
   if (error || !data) return new Response("Not found", { status: 404 })
 

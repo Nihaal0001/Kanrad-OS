@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useTransition, useRef, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { Search, ShoppingBag, Package, Users, Zap, Loader2, Sparkles } from "lucide-react"
 
 import { globalSearch, type SearchResult } from "@/actions/search"

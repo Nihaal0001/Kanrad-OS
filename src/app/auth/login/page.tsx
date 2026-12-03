@@ -2,8 +2,11 @@
 
 import { useState } from "react"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
+import { usePortal, usePortalHref } from "@/components/portal/portal-context"
 
 export default function LoginPage() {
+  const portal = usePortal()
+  const href = usePortalHref()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -15,7 +18,7 @@ export default function LoginPage() {
     setError("")
     setLoading(true)
 
-    const res = await fetch("/api/auth/login", {
+    const res = await fetch(href("/api/auth/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
@@ -28,7 +31,7 @@ export default function LoginPage() {
       return
     }
 
-    window.location.href = "/"
+    window.location.href = href("/")
   }
 
   return (
@@ -47,6 +50,7 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="relative flex items-center gap-3">
           <span className="font-serif text-xl font-bold tracking-widest text-white">KANRAD</span>
+          {portal === "cooker" && <span className="rounded bg-orange-600 px-2 py-0.5 text-xs font-semibold tracking-widest text-white">COOKERS</span>}
         </div>
 
         {/* Main text */}

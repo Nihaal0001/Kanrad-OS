@@ -1,6 +1,6 @@
 export const revalidate = 60
 
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Plus } from "lucide-react"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"

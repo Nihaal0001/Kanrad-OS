@@ -1,5 +1,5 @@
 -- =============================================
--- JUST CLOTHING ERP — HR Tables Migration
+-- KANRAD ERP — HR Tables Migration
 -- Phase 7: Attendance, Leaves, Shifts, Payroll
 -- =============================================
 

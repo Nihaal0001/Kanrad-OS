@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation"
-import Link from "next/link"
+import { getPortal } from "@/lib/portal/server"
+import { portalHref } from "@/lib/portal/shared"
+import Link from "@/components/portal/link"
 import { Image as ImageIcon, Pencil } from "lucide-react"
 
 import { getOrder } from "@/actions/orders"
@@ -44,6 +46,7 @@ interface OrderDetailPageProps {
 }
 
 export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
+  const portal = await getPortal()
   const { id } = await params
   let order: OrderDetail
 
@@ -100,7 +103,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
       >
         {order.source_photo_path && (
           <Button variant="outline" size="sm" asChild>
-            <a href={`/api/order-photo/${order.id}`} target="_blank" rel="noopener noreferrer">
+            <a href={portalHref(portal, `/api/order-photo/${order.id}`)} target="_blank" rel="noopener noreferrer">
               <ImageIcon className="mr-2 h-4 w-4" />
               Source photo
             </a>

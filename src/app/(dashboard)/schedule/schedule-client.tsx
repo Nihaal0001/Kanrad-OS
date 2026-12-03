@@ -1,8 +1,8 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/portal/link"
+import { useRouter } from "@/lib/portal/navigation"
 import { ChevronLeft, ChevronRight, Calendar, Loader2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/shared/status-badge"

@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useEffect, useCallback, Suspense } from "react"
-import { useSearchParams, useRouter } from "next/navigation"
+import { useSearchParams } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import {
   MapPin,
   CheckCircle2,

@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from "react"
 import dynamic from "next/dynamic"
-import { usePathname } from "next/navigation"
+import { usePathname } from "@/lib/portal/navigation"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Topbar } from "@/components/layout/topbar"
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { KeepAlive } from "@/components/shared/keep-alive"
 import { cn } from "@/lib/utils"
+import { usePortal } from "@/components/portal/portal-context"
 
 const CommandPalette = dynamic(
   () => import("@/components/command-palette").then((module) => module.CommandPalette),
@@ -34,6 +35,7 @@ interface DashboardShellProps {
 }
 
 export function DashboardShell({ children, unreadCount, userProfile, allowedPermissions }: DashboardShellProps) {
+  const portal = usePortal()
   const pathname = usePathname()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -83,6 +85,11 @@ export function DashboardShell({ children, unreadCount, userProfile, allowedPerm
           unreadCount={unreadCount}
           userProfile={userProfile}
         />
+        {portal === "cooker" && (
+          <div className="bg-orange-600 px-4 py-1 text-center text-xs font-semibold tracking-widest text-white">
+            COOKERS PORTAL — separate from Houseware
+          </div>
+        )}
         <main className="flex-1 overflow-y-auto px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] sm:px-5 sm:py-6 sm:pb-28 lg:p-8">
           <div key={pathname} className="animate-page-in">
             {children}

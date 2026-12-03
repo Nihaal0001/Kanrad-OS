@@ -1,11 +1,12 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { useTransition } from "react"
 import { Bell, Moon, Search, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
+import { usePortal, usePortalHref } from "@/components/portal/portal-context"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -61,6 +62,8 @@ function UserMenu({
   startTransition: (fn: () => void) => void
   size: "sm" | "lg"
 }) {
+  const portal = usePortal()
+  const href = usePortalHref()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -97,11 +100,18 @@ function UserMenu({
           {nextThemeLabel}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          {/* Plain anchor on purpose: switching portals must be a full page load into the other portal */}
+          <a href={portal === "cooker" ? "/" : "/cookers"}>
+            {portal === "cooker" ? "Switch to Houseware" : "Switch to Cookers"}
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive cursor-pointer"
           onSelect={async () => {
-            await fetch("/api/auth/logout", { method: "POST" })
-            window.location.href = "/auth/login"
+            await fetch(href("/api/auth/logout"), { method: "POST" })
+            window.location.href = href("/auth/login")
           }}
         >
           Log out

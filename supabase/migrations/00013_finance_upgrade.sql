@@ -1,5 +1,5 @@
 -- =============================================
--- JUST CLOTHING ERP — Finance Upgrade Migration
+-- KANRAD ERP — Finance Upgrade Migration
 -- Expense Tracking, Purchase Invoices, Purchase Payments
 -- =============================================
 

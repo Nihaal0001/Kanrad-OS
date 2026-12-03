@@ -1,8 +1,8 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { useMemo, useState } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname } from "@/lib/portal/navigation"
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
 import { cn } from "@/lib/utils"

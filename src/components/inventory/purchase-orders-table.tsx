@@ -1,8 +1,8 @@
 "use client"
 
 import { useState, useMemo, useCallback } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/portal/link"
+import { useRouter } from "@/lib/portal/navigation"
 import { MoreHorizontal, Search, Eye, Trash2, CheckCircle2, Clock, XCircle } from "lucide-react"
 
 import type { PurchaseOrder } from "@/lib/supabase/types"

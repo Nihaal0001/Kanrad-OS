@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation"
+import { notFound } from "next/navigation"
+import { redirectTo } from "@/lib/portal/redirect"
 
 import { createClient } from "@/lib/supabase/server"
 import { getMaterial } from "@/actions/inventory"
@@ -14,7 +15,7 @@ export default async function AdjustStockPage({ params }: AdjustStockPageProps) 
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/auth/login")
+  if (!user) return redirectTo("/auth/login")
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -22,7 +23,7 @@ export default async function AdjustStockPage({ params }: AdjustStockPageProps) 
     .eq("auth_id", user.id)
     .maybeSingle()
 
-  if (profile?.role !== "admin") redirect(`/inventory/${id}`)
+  if (profile?.role !== "admin") return redirectTo(`/inventory/${id}`)
 
   let material
   try {

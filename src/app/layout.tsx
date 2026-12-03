@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 import { Inter, DM_Serif_Display } from "next/font/google"
 import { Toaster } from "sonner"
 import { ThemeProvider } from "@/components/providers/theme-provider"
+import { PortalProvider } from "@/components/portal/portal-context"
+import { getPortal } from "@/lib/portal/server"
 import "./globals.css"
 
 const inter = Inter({
@@ -23,16 +25,17 @@ export const metadata: Metadata = {
   description: "Houseware Manufacturing ERP — Manage orders, production, inventory, and more.",
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const portal = await getPortal()
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} ${dmSerif.variable} antialiased`}>
         <ThemeProvider>
-          {children}
+          <PortalProvider portal={portal}>{children}</PortalProvider>
           <Toaster
             position="bottom-right"
             toastOptions={{

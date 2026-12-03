@@ -5,6 +5,7 @@
  */
 
 import { Resend } from "resend"
+import { getPortal } from "@/lib/portal/server"
 
 function esc(s: string): string {
   return String(s)
@@ -36,12 +37,14 @@ async function sendEmail(opts: {
   }
 
   const resend = new Resend(process.env.RESEND_API_KEY)
+  // Same sender for both portals, so the subject says which one this is about
+  const subject = (await getPortal()) === "cooker" ? `[COOKERS] ${opts.subject}` : opts.subject
 
   try {
     const { error } = await resend.emails.send({
       from: FROM,
       to: opts.to,
-      subject: opts.subject,
+      subject,
       html: opts.html,
       attachments: opts.attachments,
     })

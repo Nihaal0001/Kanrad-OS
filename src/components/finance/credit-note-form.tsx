@@ -1,7 +1,7 @@
 "use client"
 
 import { useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
@@ -138,7 +138,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
         {/* Reason */}
         <div className="col-span-2 space-y-1.5">
           <Label className="text-sm">Reason for Credit Note</Label>
-          <Input placeholder="e.g. Customer returned 50 defective pieces from order JC-240115-001" {...form.register("reason")} />
+          <Input placeholder="e.g. Customer returned 50 defective pieces from order KH-ORD-261009-001" {...form.register("reason")} />
         </div>
       </div>
 

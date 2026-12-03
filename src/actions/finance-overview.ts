@@ -1,6 +1,6 @@
 "use server"
 
-import { unstable_cache } from "next/cache"
+import { unstable_cache } from "@/lib/portal/cache"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { todayIST } from "@/lib/payment-terms"
 import type { AgingBuckets, CashflowData, FinanceOverview, OutstandingBill } from "@/lib/finance-types"

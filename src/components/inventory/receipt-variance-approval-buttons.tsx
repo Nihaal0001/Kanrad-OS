@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { toast } from "sonner"
 import { Check, Loader2, X } from "lucide-react"
 

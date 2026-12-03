@@ -50,6 +50,54 @@
     {
       "path": "/api/cron/payment-due-reminder",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/impossible-commute",
+      "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/invoice-overdue",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/deadline-alerts",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/task-overdue",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/production-bottleneck",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/purchase-invoice-overdue",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/low-stock-alert",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/overdue-invoices",
+      "schedule": "0 9 * * 1"
+    },
+    {
+      "path": "/cookers/api/cron/fetch-news",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/fetch-commodity-prices",
+      "schedule": "30 5 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/market-brief",
+      "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/cookers/api/cron/payment-due-reminder",
+      "schedule": "0 3 * * *"
     }
   ]
 }

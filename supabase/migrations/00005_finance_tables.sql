@@ -1,5 +1,5 @@
 -- =============================================
--- JUST CLOTHING ERP — Finance Tables Migration
+-- KANRAD ERP — Finance Tables Migration
 -- Phase 6: Invoices, Payments, Order Costing
 -- =============================================
 

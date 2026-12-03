@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Plus, FileInput, Sparkles } from "lucide-react"
 
 import { getPurchaseInvoices } from "@/actions/purchase-invoices"

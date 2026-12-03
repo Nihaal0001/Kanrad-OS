@@ -1,14 +1,29 @@
 "use server"
 
-import { revalidatePath, revalidateTag, unstable_cache } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
+import { unstable_cache } from "@/lib/portal/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { userRoles, type UserRole } from "@/lib/constants"
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions"
 import { logAudit } from "@/actions/audit"
+import { getPortal, runInPortal } from "@/lib/portal/server"
 
 import type { UserRow } from "@/lib/validators/users"
 export type { UserRow } from "@/lib/validators/users"
+
+/** Id of an existing login by email (logins are shared by both portals). */
+async function findLoginIdByEmail(adminClient: ReturnType<typeof createAdminClient>, email: string): Promise<string | null> {
+  const wanted = email.trim().toLowerCase()
+  for (let page = 1; page <= 10; page++) {
+    const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 200 })
+    if (error || !data.users.length) return null
+    const hit = data.users.find((u) => u.email?.toLowerCase() === wanted)
+    if (hit) return hit.id
+    if (data.users.length < 200) return null
+  }
+  return null
+}
 
 export async function createUser(data: {
   full_name: string
@@ -23,6 +38,8 @@ export async function createUser(data: {
 
   const adminClient = createAdminClient()
 
+  const portal = await getPortal()
+
   const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
     email: data.email,
     password: data.password,
@@ -30,7 +47,18 @@ export async function createUser(data: {
     user_metadata: { full_name: data.full_name },
   })
 
-  if (authError) return { error: authError.message }
+  // The email already has a login (logins are shared across portals): give that login access to THIS
+  // portal instead of failing. Its password is left alone.
+  let loginId: string
+  let existingLogin = false
+  if (authError) {
+    const existingId = /already|registered|exists/i.test(authError.message) ? await findLoginIdByEmail(adminClient, data.email) : null
+    if (!existingId) return { error: authError.message }
+    loginId = existingId
+    existingLogin = true
+  } else {
+    loginId = authData.user.id
+  }
 
   const role = data.is_admin ? "admin" : "worker"
 
@@ -38,7 +66,7 @@ export async function createUser(data: {
   const { error: profileError } = await adminClient
     .from("profiles")
     .upsert({
-      auth_id: authData.user.id,
+      auth_id: loginId,
       full_name: data.full_name,
       email: data.email,
       role,
@@ -49,13 +77,19 @@ export async function createUser(data: {
 
   if (profileError) return { error: profileError.message }
 
+  // A brand-new login created from the Cookers portal must not become a Houseware user: the sign-up
+  // trigger gives every new login a Houseware profile, so remove that one.
+  if (portal === "cooker" && !existingLogin) {
+    await runInPortal("houseware", () => createAdminClient().from("profiles").delete().eq("auth_id", loginId))
+  }
+
   revalidateTag("users", {})
   revalidateTag("permissions", {})
   revalidatePath("/users")
 
   await logAudit({
     entityType: "user",
-    entityId: authData.user.id,
+    entityId: loginId,
     entityLabel: data.full_name,
     action: "created",
     newValues: { email: data.email, role, departments: data.departments },

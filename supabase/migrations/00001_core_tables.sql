@@ -1,5 +1,5 @@
 -- ============================================
--- JUST CLOTHING ERP — Core Tables Migration
+-- KANRAD ERP — Core Tables Migration
 -- ============================================
 
 -- Profiles (extends auth.users)

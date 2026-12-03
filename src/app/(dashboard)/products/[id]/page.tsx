@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ArrowLeft, Pencil, Calculator, Package, AlertTriangle } from "lucide-react"
 
 import { getProduct } from "@/actions/bom"

@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Plus, FileText } from "lucide-react"
 
 import { getInvoices } from "@/actions/finance"

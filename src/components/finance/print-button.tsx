@@ -1,16 +1,18 @@
 "use client"
 
 import { useState } from "react"
+import { usePortalHref } from "@/components/portal/portal-context"
 import { Download, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export function PrintButton({ invoiceId }: { invoiceId: string }) {
+  const portalHref = usePortalHref()
   const [loading, setLoading] = useState(false)
 
   async function handleDownload() {
     setLoading(true)
     try {
-      const res = await fetch(`/api/invoice/${invoiceId}/pdf`)
+      const res = await fetch(portalHref(`/api/invoice/${invoiceId}/pdf`))
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")

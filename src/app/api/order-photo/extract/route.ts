@@ -3,6 +3,8 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 import { createHash } from "crypto"
+import { bucketFor } from "@/lib/portal/shared"
+import { getPortal } from "@/lib/portal/server"
 import { NextResponse } from "next/server"
 
 import { createClient } from "@/lib/supabase/server"
@@ -86,7 +88,7 @@ export async function POST(req: Request) {
   const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"
   const photoPath = `${user.id}/${Date.now()}-${hash.slice(0, 12)}.${ext}`
   const { error: uploadError } = await admin.storage
-    .from(ORDER_PHOTO_BUCKET)
+    .from(bucketFor(await getPortal(), ORDER_PHOTO_BUCKET))
     .upload(photoPath, bytes, { contentType: file.type, upsert: false })
   if (uploadError) {
     return NextResponse.json({ error: `Could not store the photo: ${uploadError.message}` }, { status: 500 })

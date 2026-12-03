@@ -1,6 +1,6 @@
 "use client"
 
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/portal/navigation"
 import { LogOut } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 

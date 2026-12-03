@@ -13,7 +13,7 @@ import {
   Scale,
   ScanLine,
 } from "lucide-react"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 
 import { getFinanceDashboard } from "@/actions/finance-reports"
 import { getPOPipeline } from "@/actions/finance-reports"

@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation"
+import { redirectTo } from "@/lib/portal/redirect"
 import { Users } from "lucide-react"
 
 import { createClient } from "@/lib/supabase/server"
@@ -12,7 +12,7 @@ import { CreateUserSheet } from "@/components/users/create-user-sheet"
 export default async function UsersPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/auth/login")
+  if (!user) return redirectTo("/auth/login")
 
   // Check the current user's role permissions — only those with 'users' access can view this page
   const { data: profile } = await supabase
@@ -27,7 +27,7 @@ export default async function UsersPage() {
     .eq("role", profile?.role ?? "worker")
 
   const allowed = perms?.map((p) => p.permission) ?? []
-  if (!allowed.includes("users")) redirect("/")
+  if (!allowed.includes("users")) return redirectTo("/")
 
   const [users, allPermissions] = await Promise.all([
     getUsers(),

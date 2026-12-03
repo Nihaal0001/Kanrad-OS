@@ -85,7 +85,7 @@ finished_goods_transactions (id, product_sku, txn_type [in|out|adjust], qty, ref
 | Table | Change |
 |-------|--------|
 | `orders` | Add `bom_id`, `batch_id`, rename order number trigger to `KH-ORD-YYMMDD-NNN` |
-| `production_stages` | Seed with 7 Kanrad stages (replace garment stages) |
+| `production_stages` | Seed with 7 Kanrad stages |
 | `production_tracking` | Add `batch_qty`, `output_qty` columns |
 | `materials` | Add `material_type` column (`raw` / `consumable` / `packaging`) |
 | `invoices` | Update auto-number trigger to `KH-INV-YYMMDD-NNN` |
@@ -101,21 +101,21 @@ finished_goods_transactions (id, product_sku, txn_type [in|out|adjust], qty, ref
 
 | File | Description |
 |------|-------------|
-| `00001–00021` | Run all standard Just Clothing migrations first |
+| `00001–00021` | Run the base migrations first |
 | `00022_kanrad_schema.sql` | Rename order prefix, seed production stages, add BOM tables, finished_goods tables, material_type column |
 | `00023_kanrad_triggers.sql` | DB triggers: BOM explosion on order confirm, finished goods auto-update on batch complete, QC gate enforcement |
 
-## Design Overrides (vs Just Clothing)
+## Design
 - **Primary**: Navy Blue `hsl(224 73% 38%)` — replaces Terracotta
 - **Accent**: Red `hsl(0 75% 44%)` — from Kanrad logo
 - **Background**: Clean white `hsl(0 0% 98%)` — replaces warm cream
 - **Foreground**: Near-black `hsl(220 15% 10%)`
 - **Logo**: Navy C-arc + red swoosh (see `/public/kanrad-logo.svg`)
 - **Login page**: Split layout — dark navy left panel / form right (matches Kanrad brand)
-- **Document prefix**: KH- (replaces JC-)
+- **Document prefix**: KH- for Houseware (KH-ORD / KH-INV / KH-PO / KH-CN / KH-SHP), KC- for Cookers
 
 ## AI (KYRE) Tool Adaptations
-Rename/adapt these tools from Just Clothing:
+AI (KYRE) tools used by Kanrad:
 - `list_orders` → keep, context = "work orders"
 - `get_production_status` → keep, stages updated
 - `check_stock` → keep + add finished goods check

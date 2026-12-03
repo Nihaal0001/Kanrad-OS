@@ -1,7 +1,7 @@
 "use client"
 
-import Link from "next/link"
-import { usePathname } from "next/navigation"
+import Link from "@/components/portal/link"
+import { usePathname } from "@/lib/portal/navigation"
 
 import { cn } from "@/lib/utils"
 import { getActiveMobileTab, mobilePrimaryTabs } from "@/lib/constants"

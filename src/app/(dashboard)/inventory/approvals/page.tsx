@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, Clock, CheckCircle2, XCircle, ShoppingCart, Scale } from "lucide-react"
 

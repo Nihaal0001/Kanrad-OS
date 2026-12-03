@@ -1,6 +1,7 @@
 "use client"
 
-import { useRouter, usePathname, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
+import { useRouter, usePathname } from "@/lib/portal/navigation"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"

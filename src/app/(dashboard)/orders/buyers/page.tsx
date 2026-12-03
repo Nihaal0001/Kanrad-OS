@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation"
+import { redirectTo } from "@/lib/portal/redirect"
 
 export default async function CustomersRedirectPage() {
-  redirect("/customers")
+  return redirectTo("/customers")
 }

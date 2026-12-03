@@ -1,6 +1,6 @@
 export const revalidate = 60
 
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { Package, History, IndianRupee, ScanLine, PackagePlus } from "lucide-react"
 
 import { getMaterials, getCategories } from "@/actions/inventory"

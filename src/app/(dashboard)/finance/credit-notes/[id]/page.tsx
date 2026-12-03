@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ArrowLeft } from "lucide-react"
 import { getCreditNote, updateCreditNoteStatus } from "@/actions/credit-notes"
 import { DeleteCreditNoteButton } from "@/components/finance/delete-credit-note-button"

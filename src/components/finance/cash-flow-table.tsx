@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/portal/link"
 import { ChevronRight } from "lucide-react"
 
 interface CashFlowRow {

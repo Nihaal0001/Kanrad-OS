@@ -1,5 +1,5 @@
 -- =============================================
--- JUST CLOTHING ERP — GST Compliance Migration
+-- KANRAD ERP — GST Compliance Migration
 -- Adds HSN codes, Place of Supply, Reverse Charge,
 -- CGST/SGST/IGST split, FY-sequential invoice numbers
 -- =============================================
