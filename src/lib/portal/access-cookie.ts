@@ -25,3 +25,22 @@ export async function hasValidAccessToken(token: string | undefined, userId: str
   if (!exp || !mac || Number(exp) < Math.floor(Date.now() / 1000)) return false
   return (await sign(`${userId}|${portal}|${exp}`)) === mac
 }
+
+// ---- Factory-location token ------------------------------------------------------------------
+// Staff who are not admins may only use the ERP from inside the factory. A short-lived signed token
+// says "this login was verified inside the factory (or is an admin) recently". The proxy refuses
+// every request without a valid one, so the check is enforced on the server, not in the page.
+export const GEO_TTL_SECONDS = 600
+export const geoCookieName = (portal: string) => `kp_geo_${portal}`
+
+export async function makeGeoToken(userId: string, portal: string): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + GEO_TTL_SECONDS
+  return `${exp}.${await sign(`geo|${userId}|${portal}|${exp}`)}`
+}
+
+export async function hasValidGeoToken(token: string | undefined, userId: string, portal: string): Promise<boolean> {
+  if (!token || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false
+  const [exp, mac] = token.split(".")
+  if (!exp || !mac || Number(exp) < Math.floor(Date.now() / 1000)) return false
+  return (await sign(`geo|${userId}|${portal}|${exp}`)) === mac
+}

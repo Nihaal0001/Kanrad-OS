@@ -2,7 +2,10 @@ import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
 import { COOKER_PREFIX, PORTAL_HEADER, isCookerPath, stripPortalPrefix } from "@/lib/portal/shared"
-import { accessCookieName, hasValidAccessToken, makeAccessToken, ACCESS_TTL_SECONDS } from "@/lib/portal/access-cookie"
+import {
+  accessCookieName, hasValidAccessToken, makeAccessToken, ACCESS_TTL_SECONDS,
+  geoCookieName, hasValidGeoToken, makeGeoToken, GEO_TTL_SECONDS,
+} from "@/lib/portal/access-cookie"
 
 export async function proxy(request: NextRequest) {
   // The portal comes ONLY from the URL. Anything a client sends in x-portal is discarded.
@@ -67,15 +70,17 @@ export async function proxy(request: NextRequest) {
     const cookieName = accessCookieName(portalName)
     if (!(await hasValidAccessToken(request.cookies.get(cookieName)?.value, user.id, portalName))) {
       let allowed: boolean
+      let isAdmin = false
       try {
         const { data, error } = await supabase
           .schema(cooker ? "cooker" : "public")
           .from("profiles")
-          .select("is_active")
+          .select("is_active, role")
           .eq("auth_id", user.id)
           .maybeSingle()
         if (error) allowed = !cooker
         else allowed = cooker ? !!data && data.is_active !== false : !!data
+        isAdmin = !!data && data.is_active !== false && data.role === "admin"
       } catch {
         allowed = !cooker
       }
@@ -83,6 +88,25 @@ export async function proxy(request: NextRequest) {
       supabaseResponse.cookies.set(cookieName, await makeAccessToken(user.id, portalName), {
         httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: ACCESS_TTL_SECONDS,
       })
+      // Admins are exempt from the factory-location rule, so they get the location token with access
+      if (isAdmin) {
+        supabaseResponse.cookies.set(geoCookieName(portalName), await makeGeoToken(user.id, portalName), {
+          httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: GEO_TTL_SECONDS,
+        })
+        request.cookies.set(geoCookieName(portalName), await makeGeoToken(user.id, portalName))
+      }
+    }
+
+    // Everyone except admins must have been verified inside the factory in the last 10 minutes.
+    // Admins get the token above; if they somehow lack it, the check page issues it instantly.
+    const geoExempt = pathname.startsWith("/location-check") || pathname.startsWith("/api/geo")
+    if (!geoExempt && !(await hasValidGeoToken(request.cookies.get(geoCookieName(portalName))?.value, user.id, portalName))) {
+      if (request.method !== "GET" || pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "Location check required — you must be inside the factory." }, { status: 403 })
+      }
+      const dest = new URL(`${base}/location-check`, request.url)
+      dest.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search)
+      return NextResponse.redirect(dest)
     }
   }
 
