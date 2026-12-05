@@ -6,7 +6,7 @@ import { Bell, Moon, Search, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { useRouter } from "@/lib/portal/navigation"
-import { usePortalHref } from "@/components/portal/portal-context"
+import { usePortal, usePortalHref } from "@/components/portal/portal-context"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -62,6 +62,7 @@ function UserMenu({
   startTransition: (fn: () => void) => void
   size: "sm" | "lg"
 }) {
+  const portal = usePortal()
   const href = usePortalHref()
   return (
     <DropdownMenu>
@@ -97,6 +98,13 @@ function UserMenu({
           onSelect={() => setTheme(nextThemeLabel === "Dark Mode" ? "dark" : "light")}
         >
           {nextThemeLabel}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          {/* Plain anchor on purpose: switching portals must be a full page load into the other portal */}
+          <a href={portal === "cooker" ? "/" : "/cookers"}>
+            {portal === "cooker" ? "Switch to Houseware" : "Switch to Cookers"}
+          </a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
