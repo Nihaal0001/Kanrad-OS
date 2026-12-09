@@ -343,10 +343,14 @@ export async function updateMaterial(id: string, formData: MaterialFormData) {
 }
 
 export async function zeroAllMaterialStock(secret?: string) {
-  if (secret !== process.env.CRON_SECRET) {
+  // Either the cron secret (only when one is actually configured), or a signed-in admin.
+  const cronOk = !!process.env.CRON_SECRET && secret === process.env.CRON_SECRET
+  if (!cronOk) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { error: "Not authenticated" }
+    const { data: profile } = await supabase.from("profiles").select("role").eq("auth_id", user.id).maybeSingle()
+    if (profile?.role !== "admin") return { error: "Only an admin can reset stock." }
   }
 
   const admin = createAdminClient()
