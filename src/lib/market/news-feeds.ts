@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
-import { revalidateTag, revalidatePath } from "next/cache"
+import { revalidateTag } from "next/cache"
+
+import { revalidatePortalPath } from "@/lib/portal/revalidate"
 
 // Single source of truth for market-news fetching — used by both the daily
 // cron route and the manual "Fetch Latest News" action (they had drifted into
@@ -143,7 +145,7 @@ export async function fetchAndStoreNews(): Promise<{
 
   if (results.inserted > 0) {
     revalidateTag("market-news", {})
-    revalidatePath("/market-intel")
+    await revalidatePortalPath("/market-intel")
   }
 
   return results

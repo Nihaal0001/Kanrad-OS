@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
-import { revalidateTag, revalidatePath } from "next/cache"
+import { revalidateTag } from "next/cache"
+
+import { revalidateAllPortalPaths } from "@/lib/portal/revalidate"
 
 export async function POST(req: NextRequest) {
   const secret = req.headers.get("x-secret")
@@ -27,7 +29,8 @@ export async function POST(req: NextRequest) {
     "/warehouse",
     "/",
   ]) {
-    revalidatePath(path)
+    // Both portals: Houseware at the root and Cookers under /cookers (same page files, rewritten)
+    revalidateAllPortalPaths(path)
   }
   return NextResponse.json({ success: true })
 }

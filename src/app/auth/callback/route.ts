@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { safeInternalPath } from "@/lib/safe-redirect"
 
 // Handles email confirmation links (Supabase sends users here)
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get("code")
-  const nextParam = searchParams.get("next") ?? "/"
-  // Only allow relative paths (not protocol-relative //evil.com or absolute URLs)
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/"
+  // Only same-site paths (no //evil.com, /\evil.com, encoded variants or absolute URLs)
+  const next = safeInternalPath(searchParams.get("next"), "/")
 
   if (code) {
     const supabase = await createClient()

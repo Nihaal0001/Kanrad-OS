@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { usePortalHref } from "@/components/portal/portal-context"
+import { safeInternalPath } from "@/lib/safe-redirect"
 
 type State = "checking" | "denied" | "weak" | "outside" | "error"
 
@@ -12,9 +13,8 @@ export function LocationCheck() {
   const [distance, setDistance] = useState<number | null>(null)
 
   const goNext = useCallback(() => {
-    const next = new URLSearchParams(window.location.search).get("next") || "/"
     // Only same-site paths — never bounce to an outside address
-    window.location.replace(next.startsWith("/") && !next.startsWith("//") ? next : href("/"))
+    window.location.replace(safeInternalPath(new URLSearchParams(window.location.search).get("next"), href("/")))
   }, [href])
 
   const run = useCallback(async () => {

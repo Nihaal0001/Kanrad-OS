@@ -34,3 +34,14 @@ export function portalHref(portal: Portal, href: string): string {
 
 /** Storage buckets are per portal too (cooker files never sit beside Houseware files). */
 export const bucketFor = (portal: Portal, bucket: string) => (portal === "cooker" ? `cooker-${bucket}` : bucket)
+
+/**
+ * Every route entry to invalidate for a page path. Both portals are served by the same page files
+ * (Cookers is a rewrite of /cookers/x → /x), so the page path itself is always included; the
+ * /cookers/... path is added for the Cookers portal so a cached copy under the visible URL refreshes too.
+ */
+export function pathsToRevalidate(path: string, portals: Portal[]): string[] {
+  const out = new Set<string>([path])
+  if (portals.includes("cooker")) out.add(portalHref("cooker", path))
+  return [...out]
+}
