@@ -34,6 +34,9 @@ print(v('Active Orders'),v('In Production'))"; }
 HA=$(count public "status=in.(confirmed,in_production)"); HP=$(count public "status=eq.in_production")
 CA=$(count cooker "status=in.(confirmed,in_production)"); CP=$(count cooker "status=eq.in_production")
 echo "database truth  houseware: active=$HA in_production=$HP | cooker: active=$CA in_production=$CP"
+# Cached data revalidates in the background after it expires (stale-while-revalidate): the first read
+# can still show the old value. Warm both portals, give the background refresh a moment, then assert.
+shown / >/dev/null; shown /cookers >/dev/null; sleep 5
 SH=$(shown /); SC=$(shown /cookers)
 echo "dashboard shows houseware: $SH   | cooker: $SC"
 OK=1; [ "$SH" = "$HA $HP" ] || OK=0; [ "$SC" = "$CA $CP" ] || OK=0; [ "$HA" != "$CA" ] || OK=0
