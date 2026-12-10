@@ -633,7 +633,9 @@ export async function getPurchaseOrder(id: string) {
 }
 
 export async function createPurchaseOrder(formData: PurchaseOrderFormData) {
-  const validated = purchaseOrderSchema.parse(formData)
+  const parsed = purchaseOrderSchema.safeParse(formData)
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid purchase order details" }
+  const validated = parsed.data
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -694,7 +696,10 @@ export async function createPurchaseOrder(formData: PurchaseOrderFormData) {
     .select()
     .single()
 
-  if (poError) return { error: poError.message }
+  if (poError) {
+    console.error("[createPurchaseOrder] header insert failed:", poError.message)
+    return { error: "Could not create the purchase order. Please check the details and try again." }
+  }
 
   const poItems = items.map((item, idx) => {
     const mat = circleMats.get(item.material_id)
@@ -717,7 +722,6 @@ export async function createPurchaseOrder(formData: PurchaseOrderFormData) {
       material_id: item.material_id,
       quantity_ordered: item.quantity_ordered,
       unit_price: item.unit_price,
-      line_amount: Math.round(item.quantity_ordered * item.unit_price * 100) / 100,
       weight_kg: weight ?? null,
     }
   })
@@ -727,8 +731,9 @@ export async function createPurchaseOrder(formData: PurchaseOrderFormData) {
     .insert(poItems)
 
   if (itemsError) {
+    console.error("[createPurchaseOrder] line insert failed:", itemsError.message)
     await supabase.from("purchase_orders").delete().eq("id", po.id)
-    return { error: itemsError.message }
+    return { error: "Could not save the purchase order lines, so nothing was saved. Please try again." }
   }
 
   const totalError = await syncExactPurchaseOrderTotal(po.id)
@@ -740,7 +745,13 @@ export async function createPurchaseOrder(formData: PurchaseOrderFormData) {
   if (order_ids && order_ids.length > 0) {
     const links = order_ids.map((orderId) => ({ purchase_order_id: po.id, order_id: orderId }))
     const { error: linkError } = await supabase.from("purchase_order_orders").insert(links)
-    if (linkError) return { error: linkError.message }
+    if (linkError) {
+      // All or nothing: never leave a purchase order behind when its order links failed
+      console.error("[createPurchaseOrder] order links failed:", linkError.message)
+      await supabase.from("purchase_order_items").delete().eq("purchase_order_id", po.id)
+      await supabase.from("purchase_orders").delete().eq("id", po.id)
+      return { error: "Could not link the purchase order to its orders, so nothing was saved. Please try again." }
+    }
   }
 
   // materials.cost_per_unit is the weighted-average cost and only changes when stock is
