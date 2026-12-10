@@ -6,7 +6,7 @@ import { useRouter } from "@/lib/portal/navigation"
 import { MoreHorizontal, Search, Pencil, Trash2, Download, RefreshCw } from "lucide-react"
 
 import type { MaterialWithCategory } from "@/lib/supabase/types"
-import { friendlyError } from "@/lib/utils"
+import { friendlyError, todayIST } from "@/lib/utils"
 import { deleteMaterial, applyCirclePricing } from "@/actions/inventory"
 import { downloadExcel } from "@/lib/export"
 import { CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
@@ -190,7 +190,7 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
               { key: "notes", label: "Notes" },
               { key: "is_active", label: "Active" },
             ],
-            `item-master-${new Date().toISOString().split("T")[0]}.xlsx`,
+            `item-master-${todayIST()}.xlsx`,
             "Item Master"
           )}>
             <Download className="h-4 w-4 mr-1.5" />

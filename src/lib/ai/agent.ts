@@ -2,6 +2,7 @@ import { FunctionCallingMode, SchemaType, type FunctionDeclaration } from "@goog
 import { getGeminiClient } from "@/lib/ai/gemini"
 import { buildERPContext } from "@/lib/ai/context"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { todayIST } from "@/lib/utils"
 
 export type AgentResult =
   | { type: "text"; content: string }
@@ -446,7 +447,7 @@ async function executeReadTool(
   args: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
   const admin = createAdminClient()
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   switch (name) {
     case "get_attendance_today": {
@@ -876,7 +877,7 @@ async function executeReadTool(
       const { askGemini } = await import("@/lib/ai/gemini")
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const cat = Array.isArray((material as any).category) ? (material as any).category[0]?.name : (material as any).category?.name
-      const today = new Date().toISOString().split("T")[0]
+      const today = todayIST()
 
       const prompt = `You are a commodity analyst for a Bangalore houseware manufacturer. Predict prices for the next 10 days.
 Material: ${material.name} (${cat ?? "unknown"}, unit: ${material.unit})
@@ -931,7 +932,7 @@ export async function runAgentTurn(
 
   const workerList = (workers ?? []).map((w) => w.full_name).join(", ")
   const context = await buildERPContext()
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   // Filter tools based on user permissions
   const allowedTools = permissions.length > 0

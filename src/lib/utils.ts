@@ -29,19 +29,41 @@ export function numberOrUndefined(value: unknown): number | undefined {
   return Number.isNaN(n) ? undefined : n
 }
 
+/** Round to whole paise, removing floating-point noise (0.1 + 0.2 -> 0.3). Use before storing or showing sums. */
+export function roundMoney(amount: number): number {
+  return Math.round((amount + Number.EPSILON) * 100) / 100
+}
+
+/** Rupees with paise only when there are any: 1,250 or 1,250.50 — never a long float, never silently rounded to whole rupees. */
 export function formatCurrency(amount: number): string {
+  const rounded = roundMoney(amount)
+  const digits = Number.isInteger(rounded) ? 0 : 2
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount)
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(rounded)
+}
+
+/** The business runs on Indian time; the server (UTC) and browsers elsewhere must show the same date. */
+export const BUSINESS_TZ = "Asia/Kolkata"
+
+/** Today's calendar date (YYYY-MM-DD) in business time — never the UTC date, which is "yesterday" 00:00–05:30 IST. */
+export function todayIST(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now)
 }
 
 export function formatDate(date: string | Date): string {
+  // A date-only value (YYYY-MM-DD) is a calendar day, not a moment: never shift it between time zones
+  if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`))
+  }
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: BUSINESS_TZ,
   }).format(new Date(date))
 }
 
@@ -85,4 +107,9 @@ export function isOverdue(date: string | null | undefined): boolean {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   return d < today
+}
+
+/** "1 unit", "0 units", "2 units" — count and correctly pluralised noun. */
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count.toLocaleString("en-IN")} ${count === 1 ? singular : plural}`
 }

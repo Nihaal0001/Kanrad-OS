@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { getMasterCartonRatios } from "@/lib/master-cartons"
 import { warehouseSkuDispatchSchema, type WarehouseSkuDispatchFormData } from "@/lib/validators/warehouse"
 import { logAudit } from "@/actions/audit"
+import { todayIST } from "@/lib/utils"
 
 // ── Queries ──────────────────────────────────────────────────
 
@@ -197,7 +198,7 @@ export async function dispatchWarehouseSku(formData: WarehouseSkuDispatchFormDat
     return { error: "Invoice number is required — this dispatch includes stock linked to a customer order." }
   }
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
   // Consumed quantity per order, so each order gets exactly one invoice line
   // even if its stock is split across several warehouse rows.
   const consumedByOrder = new Map<string, number>()

@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { todayIST } from "@/lib/utils"
 
 interface Worker {
   id: string
@@ -46,7 +47,7 @@ export function LeaveForm({ workers, trigger }: LeaveFormProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   const {
     register,

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { todayIST } from "@/lib/utils"
 
 const INDIAN_STATES = [
   "Andaman and Nicobar Islands",
@@ -102,7 +103,7 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
   const [error, setError] = useState<string | null>(null)
   const [loadingOrder, setLoadingOrder] = useState(false)
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   const {
     register,

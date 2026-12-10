@@ -16,6 +16,7 @@ import {
   type ShiftFormData,
   type PayrollFormData,
 } from "@/lib/validators/hr"
+import { todayIST } from "@/lib/utils"
 
 // ===== Workers (profiles) =====
 
@@ -105,7 +106,7 @@ export async function getPayrollRegister(month?: string) {
   const useMonth = month && isValidMonth(month) ? month : undefined
   const [y, m] = useMonth
     ? useMonth.split("-").map(Number)
-    : [now.getFullYear(), now.getMonth() + 1]
+    : todayIST().split("-").slice(0, 2).map(Number)
   const month0 = m - 1
   const mm = String(m).padStart(2, "0")
   const lastDay = new Date(y, m, 0).getDate()
@@ -120,10 +121,10 @@ export async function getPayrollRegister(month?: string) {
 
   // Order by roll number (sheet order); fall back to name if the roll_no column
   // hasn't been added yet (migration 00040 not applied).
-  type WRow = { id: string; full_name: string; department: string | null; monthly_salary: number | null; roll_no?: number | null }
+  type WRow = { id: string; full_name: string; role?: string | null; department: string | null; monthly_salary: number | null; roll_no?: number | null }
   const primary = await admin
     .from("profiles")
-    .select("id, full_name, department, monthly_salary, roll_no")
+    .select("id, full_name, role, department, monthly_salary, roll_no")
     .eq("is_active", true)
     .order("roll_no", { ascending: true, nullsFirst: false })
     .order("full_name")
@@ -144,7 +145,7 @@ export async function getPayrollRegister(month?: string) {
     if (add > 0) present[a.worker_id] = (present[a.worker_id] ?? 0) + add
   }
 
-  const rows = (workers ?? []).map((w) => {
+  const rows = (workers ?? []).filter((w) => w.role !== "admin").map((w) => {
     const monthlySalary = Number(w.monthly_salary ?? 0)
     const daysPresent = present[w.id] ?? 0
     const daysAbsent = Math.max(0, workingDays - daysPresent)
@@ -153,7 +154,9 @@ export async function getPayrollRegister(month?: string) {
       id: w.id,
       roll_no: (w.roll_no as number | null) ?? null,
       full_name: w.full_name as string,
-      role: (w.department as string | null) ?? null, // "Operator" | "Helper" | null
+      // Only a real job title is shown. For login users the department column holds permission areas
+      // (e.g. "production,inventory"), which must never appear as a role.
+      role: ["Operator", "Helper"].includes(w.department ?? "") ? (w.department as string) : null,
       monthly_salary: monthlySalary,
       days_present: daysPresent,
       days_absent: daysAbsent,
@@ -170,8 +173,9 @@ export async function generatePreviousMonthPayroll() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  const now = new Date()
-  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  // "Previous month" in business (IST) time, not the server's UTC clock
+  const [ty, tm] = todayIST().split("-").map(Number)
+  const prev = new Date(ty, tm - 2, 1)
   const result = await runMonthlyPayroll(prev.getFullYear(), prev.getMonth())
   if ("error" in result) return result
 
@@ -716,7 +720,7 @@ export async function deletePayroll(id: string) {
 
 export async function getHROverview() {
   const supabase = await createClient()
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
   const now = new Date()
   const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`
   const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)

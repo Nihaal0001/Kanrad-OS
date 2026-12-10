@@ -1,5 +1,6 @@
 "use client"
 
+import { roundMoney } from "@/lib/utils"
 import { useState } from "react"
 import { useRouter } from "@/lib/portal/navigation"
 import { useForm, useFieldArray, Controller } from "react-hook-form"
@@ -79,7 +80,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
 
   const watchedItems = form.watch("items")
   const orderValue = watchedItems.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0),
+    (sum, item) => roundMoney(sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0)),
     0
   )
 

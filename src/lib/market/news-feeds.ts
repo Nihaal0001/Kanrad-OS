@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidateTag } from "next/cache"
 
 import { revalidatePortalPath } from "@/lib/portal/revalidate"
+import { todayIST } from "@/lib/utils"
 
 // Single source of truth for market-news fetching — used by both the daily
 // cron route and the manual "Fetch Latest News" action (they had drifted into
@@ -69,7 +70,7 @@ function parseRssItems(xml: string, category: string): FeedItem[] {
 
     if (!title || title.length < 10) continue
 
-    let published_at = new Date().toISOString().split("T")[0]
+    let published_at = todayIST()
     if (pubDate) {
       const d = new Date(pubDate)
       if (!isNaN(d.getTime())) published_at = d.toISOString().split("T")[0]

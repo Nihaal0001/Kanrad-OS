@@ -10,7 +10,7 @@ import { Plus } from "lucide-react"
 import { productionTargetSchema } from "@/lib/validators/production-targets"
 import type { ProductionTargetFormData } from "@/lib/validators/production-targets"
 import { createProductionTarget } from "@/actions/production-targets"
-import { friendlyError } from "@/lib/utils"
+import { friendlyError, todayIST } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -32,7 +32,7 @@ export function TargetForm() {
     defaultValues: {
       product_name: "",
       daily_target_qty: 0,
-      target_date: new Date().toISOString().split("T")[0],
+      target_date: todayIST(),
     },
   })
 

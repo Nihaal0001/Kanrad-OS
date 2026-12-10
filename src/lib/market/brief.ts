@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidateTag } from "next/cache"
 import { askGemini } from "@/lib/ai/gemini"
+import { todayIST } from "@/lib/utils"
 
 // Daily market brief built for decisions, not commentary. Every number shown
 // is computed by code from real data (prices, inventory, BOMs) and passed to
@@ -134,7 +135,7 @@ export async function generateMarketBrief(): Promise<{ data: MarketBrief } | { e
   }
 
   const userMessage = JSON.stringify({
-    date: new Date().toISOString().split("T")[0],
+    date: todayIST(),
     computed_facts: {
       benchmark_prices_inr_per_mt: priceSnapshot,
       aluminium_inventory: {
@@ -167,7 +168,7 @@ export async function generateMarketBrief(): Promise<{ data: MarketBrief } | { e
   }
   const validIds = new Set(news.map((n) => n.id))
   const brief: MarketBrief = {
-    brief_date: new Date().toISOString().split("T")[0],
+    brief_date: todayIST(),
     headline: parsed.headline.slice(0, 300),
     what_changed: (parsed.what_changed as unknown[]).filter((b): b is string => typeof b === "string").slice(0, 4),
     actions: Array.isArray(parsed.actions)

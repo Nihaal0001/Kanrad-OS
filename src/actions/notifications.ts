@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { unstable_cache } from "@/lib/portal/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { todayIST } from "@/lib/utils"
 
 export async function getNotifications() {
   const supabase = await createClient()
@@ -95,7 +96,7 @@ const _getDashboardStats = unstable_cache(
         .select("id", { count: "exact", head: true })
         .in("status", ["confirmed", "in_production"])
         .lte("deadline", new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0])
-        .gte("deadline", new Date().toISOString().split("T")[0]),
+        .gte("deadline", todayIST()),
 
       supabase
         .from("materials")

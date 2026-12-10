@@ -15,19 +15,19 @@ OPEN = not yet investigated or fixed in this pass.
 | 4 | Production 15–20 s, no progress | OPEN | | — |
 | 5 | Materials cannot be deleted | OPEN | Product decision: deactivate when referenced | — |
 | 6 | Dispatched orders cannot be cancelled | OPEN | Needs reversal workflow design | — |
-| 7 | Customer delete silent | OPEN | | — |
-| 8 | Date shifts 00:00–05:30 IST | OPEN | | — |
-| 9 | Money precision | OPEN | | — |
+| 7 | Customer delete silent | **FIXED** | Removal is a soft delete already; it now refuses (with a clear message) while the customer has unpaid invoices or open orders, and failures are friendly | Real action, both portals: blocked with open invoice, allowed when clear, history untouched |
+| 8 | Date shifts 00:00–05:30 IST | **FIXED** | `formatDate` used the server's UTC clock; 37 files used the UTC date as 'today'. Now `todayIST()` / Asia/Kolkata; date-only values never shift. Payroll 'previous month' also uses IST | Unit tests at 23:59, 00:00, 05:29, 05:30 IST, month/year/leap boundaries, run under UTC and Los Angeles |
+| 9 | Money precision | **FIXED** | `formatCurrency` rounded to whole rupees (₹425.30 showed ₹425). Now paise when present, float noise removed (`roundMoney`), order totals rounded | Unit tests |
 | 10 | Invoice adds 18% GST silently | OPEN | Product decision: tax-inclusive vs exclusive | — |
 | 11 | Cooker category dropdown empty | OPEN | Cooker has no categories yet (empty by design) — check empty-state UI | — |
-| 12 | Optional invoice number required | OPEN | | — |
+| 12 | Optional invoice number required | NOT REPRODUCED | Purchase-invoice number is optional in the form, schema, action and database (nullable). Need the exact screen from the QA report | — |
 | 13 | Production blocked by missing costing | OPEN | | — |
-| 14 | Invalid supplier email silent | OPEN | | — |
-| 15 | Icon-only delete unlabeled | OPEN | | — |
-| 16 | Warehouse "1 item, 0 units" | OPEN | | — |
+| 14 | Invalid supplier email silent | **FIXED** | Native browser email check blocked submit without our message; forms are now `noValidate` so the visible field error shows | Typecheck/build; visual check in a browser still needed |
+| 15 | Icon-only delete unlabeled | **FIXED** (contacts) | Remove button had no accessible name; now labelled with the person's name. Other icon-only buttons not yet audited | — |
+| 16 | Warehouse "1 item, 0 units" | **FIXED** | Counts now pluralised from real numbers (`pluralize`) | Unit tests |
 | 17 | Cooker dashboard shows Houseware numbers | OPEN | Must verify first: portal isolation was tested for data, dashboard cards not | — |
 | 18 | Market Intel aluminium "depleted" | OPEN | | — |
-| 19 | Supplier deletable with open payable | OPEN | | — |
+| 19 | Supplier deletable with open payable | **FIXED** (block); reversal OPEN | Supplier removal now refuses while unpaid bills or open POs exist. The payable void/reverse workflow (finding 20) is still to build | Real action, both portals |
 | 20 | Wrong payable cannot be reversed | OPEN | Needs void/reverse workflow | — |
 | 21 | Attendance screen stale | OPEN | | — |
 | 22 | Worker list stale after add/remove | OPEN | | — |
@@ -42,8 +42,8 @@ OPEN = not yet investigated or fixed in this pass.
 | 31 | Inconsistent dropdowns | OPEN | | — |
 | 32 | No Actions column (Cooker customers) | OPEN | | — |
 | 33 | Role matrix not editable | OPEN | Product decision | — |
-| 34 | Payroll generates without confirmation | OPEN | | — |
-| 35 | Payroll Role shows permissions | OPEN | | — |
+| 34 | Payroll generates without confirmation | PARTLY FIXED | Eligibility fixed: admins and accounts with no salary are skipped (no more zero-value rows); generation was already idempotent per worker/period. The month/year picker + preview + confirm screen is still to build | — |
+| 35 | Payroll Role shows permissions | **FIXED** | Role column showed the department field, which holds permission areas for login users. Now only Operator/Helper titles are shown, else blank | — |
 | 36 | Missing GSTIN/address | OPEN | Likely configuration | — |
 | 37 | Office GPS may be wrong | CONFIGURATION | Set by the owner on 3 Dec from a Maps pin (12.8154086, 77.6653965, 150 m) — confirm on site | — |
 | 38 | Bill scan cannot tell which side is Kanrad | OPEN | | — |

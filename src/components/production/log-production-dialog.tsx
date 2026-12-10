@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { todayIST } from "@/lib/utils"
 
 interface OrderOption {
   id: string
@@ -43,7 +44,7 @@ export function LogProductionDialog({ orders, preselectedOrderId, preselectedTot
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
   const [selectedOrderId, setSelectedOrderId] = useState(preselectedOrderId ?? "")
   const [logDate, setLogDate] = useState(today)
   const [qty, setQty] = useState("")

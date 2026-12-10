@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { DatePicker } from "@/components/ui/date-picker"
 import { MonthPicker } from "@/components/ui/month-picker"
+import { todayIST } from "@/lib/utils"
 
 interface AttendanceDateFilterProps {
   value: string
@@ -100,7 +101,7 @@ export function AttendanceDateNav({ date }: AttendanceDateNavProps) {
   const router = useRouter()
   const pathname = usePathname()
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
   const isToday = date === today
 
   function navigate(offset: number) {

@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { todayIST } from "@/lib/utils"
 
 interface Invoice {
   id: string
@@ -42,7 +43,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
     defaultValues: {
       invoice_id: prefillInvoiceId ?? "",
       customer_name: prefillInvoice?.customer_name ?? "",
-      issue_date: new Date().toISOString().slice(0, 10),
+      issue_date: todayIST(),
       tax_rate: 18,
       items: [{ description: "", quantity: 1, unit_price: 0, amount: 0 }],
     },

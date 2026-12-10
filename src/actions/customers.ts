@@ -105,12 +105,30 @@ export async function deleteCustomer(id: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
+  // Money or work still open for this customer: removing them would hide it. History is never deleted;
+  // once everything is settled the customer can be removed (deactivated) and old records stay intact.
+  const [{ count: openInvoices }, { count: openOrders }] = await Promise.all([
+    supabase.from("invoices").select("id", { count: "exact", head: true })
+      .eq("customer_id", id).in("status", ["sent", "partially_paid", "overdue"]),
+    supabase.from("orders").select("id", { count: "exact", head: true })
+      .eq("customer_id", id).in("status", ["draft", "confirmed", "in_production", "completed"]),
+  ])
+  const blockers: string[] = []
+  if (openInvoices) blockers.push(`${openInvoices} unpaid invoice${openInvoices === 1 ? "" : "s"}`)
+  if (openOrders) blockers.push(`${openOrders} open order${openOrders === 1 ? "" : "s"}`)
+  if (blockers.length > 0) {
+    return { error: `This customer cannot be removed yet: ${blockers.join(" and ")}. Settle or cancel them first.` }
+  }
+
   const { error } = await supabase
     .from("customers")
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq("id", id)
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error("[deleteCustomer] failed:", error.message)
+    return { error: "Could not remove the customer. Please try again." }
+  }
 
   revalidateTag("customers", {})
   revalidatePath("/customers")

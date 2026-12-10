@@ -6,7 +6,7 @@ import { useRouter } from "@/lib/portal/navigation"
 import { ChevronLeft, ChevronRight, Calendar, Loader2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { cn } from "@/lib/utils"
+import { cn, todayIST } from "@/lib/utils"
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -102,7 +102,7 @@ export function ScheduleClient({ orders, roster, weekStart, initialTab = "produc
 
   const monthLabel = new Date(viewMonth.year, viewMonth.month).toLocaleString("en-IN", { month: "long", year: "numeric" })
   const weekLabel = `${new Date(weekDays[0]).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} – ${new Date(weekDays[6]).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
-  const todayStr = new Date().toISOString().split("T")[0]
+  const todayStr = todayIST()
 
   const upcomingOrders = orders
     .filter(o => o.deadline >= todayStr)

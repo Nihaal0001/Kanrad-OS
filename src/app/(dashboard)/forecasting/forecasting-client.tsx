@@ -14,7 +14,7 @@ const ForecastCard = nextDynamic(() => import("@/components/market-intel/forecas
   loading: () => <Skeleton className="h-72 w-full rounded-xl" />,
 })
 import { downloadCSV } from "@/lib/export"
-import { cn } from "@/lib/utils"
+import { cn, todayIST } from "@/lib/utils"
 import type { SalesForecast } from "@/actions/analytics"
 
 type DemandData = {
@@ -109,7 +109,7 @@ export function ForecastingClient({ demand, inventory, sales, forecastCommoditie
         { key: "reorder_qty", label: "Suggested Reorder Qty" },
         { key: "status", label: "Status" },
       ],
-      `inventory-forecast-${new Date().toISOString().split("T")[0]}.csv`
+      `inventory-forecast-${todayIST()}.csv`
     )
   }
 

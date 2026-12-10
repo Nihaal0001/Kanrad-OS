@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { exportAllData } from "@/actions/export-all"
 import { downloadExcelStyled } from "@/lib/export"
+import { todayIST } from "@/lib/utils"
 
 export function ExportAllButton() {
   const [loading, setLoading] = useState(false)
@@ -25,7 +26,7 @@ export function ExportAllButton() {
         data: rows as any[],
       }))
 
-      const filename = `Kanrad_ERP_Export_${new Date().toISOString().split("T")[0]}`
+      const filename = `Kanrad_ERP_Export_${todayIST()}`
       await downloadExcelStyled(sheets, filename)
       toast.success("Export downloaded successfully")
     } catch (err) {

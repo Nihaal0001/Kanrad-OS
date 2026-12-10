@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { todayIST } from "@/lib/utils"
 
 interface PaymentFormProps {
   invoiceId: string
@@ -50,7 +51,7 @@ export function PaymentForm({ invoiceId, invoiceNumber, outstanding, trigger }: 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   const {
     register,

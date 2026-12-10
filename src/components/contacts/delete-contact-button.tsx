@@ -35,14 +35,14 @@ export function DeleteContactButton({ id, mode, name }: DeleteContactButtonProps
 
   return (
     <>
-      <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setOpen(true)}>
-        <Trash2 className="h-4 w-4" />
+      <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setOpen(true)} aria-label={`Remove ${name}`} title={`Remove ${name}`}>
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         title={`Remove ${mode === "customer" ? "Customer" : "Supplier"}`}
-        description={`Remove ${name} from your directory? They will be soft-deleted and can be restored via the database.`}
+        description={`Remove ${name} from your directory? Their past orders, invoices and bills stay in your records. This is blocked while anything for them is still unpaid or open.`}
         confirmLabel="Remove"
         onConfirm={handleDelete}
         loading={isPending}

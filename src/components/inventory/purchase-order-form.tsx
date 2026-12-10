@@ -10,7 +10,7 @@ import { toast } from "sonner"
 
 import { purchaseOrderSchema, type PurchaseOrderFormData } from "@/lib/validators/inventory"
 import { createPurchaseOrder } from "@/actions/inventory"
-import { formatCurrency, friendlyError, cn } from "@/lib/utils"
+import { formatCurrency, friendlyError, cn, todayIST } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -177,7 +177,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
     resolver: zodResolver(purchaseOrderSchema),
     defaultValues: {
       supplier_id: "",
-      order_date: new Date().toISOString().slice(0, 10),
+      order_date: todayIST(),
       expected_date: "",
       tax_rate: 0,
       payment_terms: 45,

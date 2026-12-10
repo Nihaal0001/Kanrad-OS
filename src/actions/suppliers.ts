@@ -105,12 +105,32 @@ export async function deleteSupplier(id: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
+  // Open payables or purchase orders for this supplier: removing them would hide money still owed.
+  const { data: supplier } = await supabase.from("suppliers").select("name").eq("id", id).maybeSingle()
+  const [{ count: openBills }, { count: openPOs }] = await Promise.all([
+    supplier?.name
+      ? supabase.from("purchase_invoices").select("id", { count: "exact", head: true })
+          .eq("supplier_name", supplier.name).in("status", ["received", "partially_paid", "overdue"])
+      : Promise.resolve({ count: 0 }),
+    supabase.from("purchase_orders").select("id", { count: "exact", head: true })
+      .eq("supplier_id", id).in("status", ["draft", "sent", "partial"]),
+  ])
+  const blockers: string[] = []
+  if (openBills) blockers.push(`${openBills} unpaid bill${openBills === 1 ? "" : "s"}`)
+  if (openPOs) blockers.push(`${openPOs} open purchase order${openPOs === 1 ? "" : "s"}`)
+  if (blockers.length > 0) {
+    return { error: `This supplier cannot be removed yet: ${blockers.join(" and ")}. Pay, receive or cancel them first.` }
+  }
+
   const { error } = await supabase
     .from("suppliers")
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq("id", id)
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error("[deleteSupplier] failed:", error.message)
+    return { error: "Could not remove the supplier. Please try again." }
+  }
 
   revalidateTag("suppliers", {})
   revalidatePath("/suppliers")

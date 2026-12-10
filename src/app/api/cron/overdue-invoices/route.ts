@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic"
 import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendOverdueInvoiceAlert } from "@/lib/email"
+import { todayIST } from "@/lib/utils"
 
 export async function GET(req: NextRequest) {
   const auth = req.headers.get("authorization")
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   }
 
   const supabase = createAdminClient()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIST()
 
   const { data, error } = await supabase
     .from("invoices")

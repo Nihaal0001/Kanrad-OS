@@ -6,6 +6,7 @@ import { buildERPContext } from "@/lib/ai/context"
 import { createClient } from "@/lib/supabase/server"
 import { rateLimit } from "@/lib/rate-limit"
 import { getOrderStyleSummary } from "@/lib/order-styles"
+import { todayIST } from "@/lib/utils"
 
 // ===== Types =====
 
@@ -279,7 +280,7 @@ export async function generateOrderSummary(
       `Customer: ${customer?.name ?? "N/A"}`,
       `Quantity: ${order.total_quantity} pcs, Priority: ${order.priority}, Status: ${order.status}`,
       `Deadline: ${order.deadline}`,
-      `Today: ${new Date().toISOString().split("T")[0]}`,
+      `Today: ${todayIST()}`,
       "",
       "Production stages:",
       ...tracking.map((t) => {

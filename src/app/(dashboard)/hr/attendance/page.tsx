@@ -7,7 +7,7 @@ import { AttendanceStatusSection } from "@/components/hr/attendance-status-secti
 import { DayChangeRefresh } from "@/components/hr/day-change-refresh"
 import { AddWorkersSheet } from "@/components/hr/add-workers-sheet"
 import { RemoveWorkerDialog } from "@/components/hr/remove-worker-dialog"
-import { cn } from "@/lib/utils"
+import { cn, todayIST } from "@/lib/utils"
 
 interface Props {
   searchParams: Promise<{ date?: string }>
@@ -27,7 +27,7 @@ const SUMMARY_PILLS = [
 
 export default async function AttendancePage({ searchParams }: Props) {
   const { date } = await searchParams
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
   const effectiveDate = date ?? today
 
   const [rows, workers] = await Promise.all([

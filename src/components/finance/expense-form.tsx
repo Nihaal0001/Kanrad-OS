@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ExpenseCategoryDialog } from "./expense-category-dialog"
+import { todayIST } from "@/lib/utils"
 
 interface ExpenseFormProps {
   categories: { id: string; name: string }[]
@@ -37,7 +38,7 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
   const [error, setError] = useState<string | null>(null)
   const [catList, setCatList] = useState(categories)
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   const {
     register,

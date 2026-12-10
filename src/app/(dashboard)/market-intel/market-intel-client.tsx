@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { logCommodityPrice, createMarketNews, deleteMarketNews } from "@/actions/analytics"
 import { fetchMarketNews } from "@/actions/fetch-news"
-import { cn } from "@/lib/utils"
+import { cn, todayIST } from "@/lib/utils"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import type { CommodityHistory, BomCostImpact, TopStory } from "@/actions/market-intel"
 import type { MarketBrief } from "@/lib/market/brief"
@@ -63,13 +63,13 @@ export function MarketIntelClient({ commodities, history, impact, brief, topStor
   }
 
   // Price log form
-  const emptyPriceForm = { commodity_id: "", price_per_unit: "", unit: "MT", supplier_id: "", recorded_at: new Date().toISOString().split("T")[0], notes: "" }
+  const emptyPriceForm = { commodity_id: "", price_per_unit: "", unit: "MT", supplier_id: "", recorded_at: todayIST(), notes: "" }
   const [priceForm, setPriceForm] = useState(emptyPriceForm)
   const [priceOpen, setPriceOpen] = useState(false)
   const [priceError, setPriceError] = useState("")
 
   // News form
-  const [newsForm, setNewsForm] = useState({ title: "", summary: "", url: "", category: "general", source: "", published_at: new Date().toISOString().split("T")[0] })
+  const [newsForm, setNewsForm] = useState({ title: "", summary: "", url: "", category: "general", source: "", published_at: todayIST() })
   const [newsOpen, setNewsOpen] = useState(false)
   const [newsError, setNewsError] = useState("")
   const [newsToDelete, setNewsToDelete] = useState<string | null>(null)
@@ -113,7 +113,7 @@ export function MarketIntelClient({ commodities, history, impact, brief, topStor
       })
       if (res && "error" in res) { setNewsError(res.error ?? "Unknown error"); return }
       setNewsOpen(false)
-      setNewsForm({ title: "", summary: "", url: "", category: "general", source: "", published_at: new Date().toISOString().split("T")[0] })
+      setNewsForm({ title: "", summary: "", url: "", category: "general", source: "", published_at: todayIST() })
     })
   }
 

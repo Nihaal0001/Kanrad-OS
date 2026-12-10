@@ -7,7 +7,7 @@ import { toast } from "sonner"
 
 import { createPurchaseOrder } from "@/actions/inventory"
 import { circleLineFromKg, circleWeightFor } from "@/lib/costing"
-import { formatCurrency, friendlyError } from "@/lib/utils"
+import { formatCurrency, friendlyError, todayIST } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -81,7 +81,7 @@ function initialRow(s: ShortageMaterial): RowState {
   const isCircle = s.circle_type === "ib" || s.circle_type === "non_ib"
   return {
     supplierId: "",
-    orderDate: new Date().toISOString().slice(0, 10),
+    orderDate: todayIST(),
     expectedDate: "",
     price: s.cost_per_unit,
     aluminiumPricePerKg: isCircle && s.circle_type !== "ib" && circleWeight && s.cost_per_unit > 0

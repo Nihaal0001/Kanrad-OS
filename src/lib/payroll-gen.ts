@@ -38,7 +38,7 @@ export async function runMonthlyPayroll(
   const workingDays = workingDaysInMonth(year, month0)
 
   const [{ data: workers }, { data: existing }] = await Promise.all([
-    admin.from("profiles").select("id, monthly_salary, tea_allowance, gender").eq("is_active", true),
+    admin.from("profiles").select("id, role, monthly_salary, tea_allowance, gender").eq("is_active", true),
     admin.from("payroll").select("worker_id").eq("period_start", periodStart).eq("period_end", periodEnd),
   ])
 
@@ -77,7 +77,10 @@ export async function runMonthlyPayroll(
   }
   const alreadyDone = new Set((existing ?? []).map((p) => p.worker_id))
 
+  // Payroll covers employees with a salary on file. Administrators and accounts with no salary set are
+  // not payroll-eligible (they used to get zero-value rows every month).
   const rows = (workers ?? [])
+    .filter((w) => w.role !== "admin" && Number(w.monthly_salary ?? 0) > 0)
     .filter((w) => !alreadyDone.has(w.id))
     .map((w) => {
       const salary = w.monthly_salary ?? 0

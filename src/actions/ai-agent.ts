@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { rateLimit } from "@/lib/rate-limit"
 import { revalidatePath } from "next/cache"
 import { createOrder } from "@/actions/orders"
+import { todayIST } from "@/lib/utils"
 
 type AgentResponse = AgentResult | { error: string }
 
@@ -84,7 +85,7 @@ export async function executeAgentTool(
     }
 
     const admin = createAdminClient()
-    const today = new Date().toISOString().split("T")[0]
+    const today = todayIST()
 
     async function resolveWorker(workerName: string) {
       const { data } = await admin

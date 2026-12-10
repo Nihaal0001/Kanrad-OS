@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { todayIST } from "@/lib/utils"
 
 const METHOD_LABELS: Record<string, string> = {
   cash: "Cash",
@@ -55,7 +56,7 @@ export function PurchasePaymentForm({
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   const {
     register,

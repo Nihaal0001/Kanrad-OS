@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidateTag, revalidatePath } from "next/cache"
 import { fetchPcpsMonthly, type PcpsIndicator } from "@/lib/market/pcps"
 import { getUsdInrMonthEnds, getUsdInrSpot } from "@/lib/market/fx"
+import { todayIST } from "@/lib/utils"
 
 const TROY_OZ_PER_MT = 32_150.75
 
@@ -136,7 +137,7 @@ export async function fetchCommodityPrices(): Promise<{
   errors: string[]
 }> {
   const admin = createAdminClient()
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
   const errors: string[] = []
   let inserted = 0
   let skipped = 0

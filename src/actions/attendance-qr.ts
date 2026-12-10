@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { validateToken } from "@/lib/qr-token"
 import { haversineDistance } from "@/lib/geo"
 import { calculateOvertime } from "@/lib/attendance-ot"
+import { todayIST } from "@/lib/utils"
 
 interface VerifyInput {
   token: string
@@ -70,7 +71,7 @@ export async function verifyAndRecordAttendance(
   }
 
   // 4. Determine IN/OUT
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
   const { data: lastLog } = await admin
     .from("qr_attendance_logs")
     .select("type")

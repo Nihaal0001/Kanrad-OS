@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { Send, ChevronDown, ChevronRight, PackageOpen } from "lucide-react"
 
 import { dispatchWarehouseSku } from "@/actions/warehouse"
-import { formatDate, friendlyError } from "@/lib/utils"
+import { formatDate, friendlyError, pluralize } from "@/lib/utils"
 import { formatCartons } from "@/lib/master-cartons"
 
 /**
@@ -303,7 +303,7 @@ export function WarehouseTable({ items, locations }: WarehouseTableProps) {
         </Select>
 
         <p className="ml-auto self-center text-sm text-muted-foreground">
-          {filtered.length} item{filtered.length !== 1 ? "s" : ""}
+          {pluralize(filtered.length, "item")}
         </p>
       </div>
 
@@ -319,9 +319,9 @@ export function WarehouseTable({ items, locations }: WarehouseTableProps) {
               <div className="flex items-center gap-2 px-1">
                 <PackageOpen className="h-4 w-4 text-muted-foreground" />
                 <h3 className="text-sm font-semibold">{bg.brand}</h3>
-                <Badge variant="secondary" className="text-xs">{bg.skus.length} SKU{bg.skus.length !== 1 ? "s" : ""}</Badge>
+                <Badge variant="secondary" className="text-xs">{pluralize(bg.skus.length, "SKU")}</Badge>
                 <span className="ml-auto text-xs text-muted-foreground">
-                  {bg.totalQuantity.toLocaleString("en-IN")} units total
+                  {pluralize(bg.totalQuantity, "unit")} total
                 </span>
               </div>
 

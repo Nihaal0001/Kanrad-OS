@@ -2,14 +2,15 @@
 
 import { useEffect, useRef } from "react"
 import { useRouter } from "@/lib/portal/navigation"
+import { todayIST } from "@/lib/utils"
 
 export function DayChangeRefresh() {
   const router = useRouter()
-  const mountedDate = useRef(new Date().toISOString().split("T")[0])
+  const mountedDate = useRef(todayIST())
 
   useEffect(() => {
     function checkDate() {
-      const today = new Date().toISOString().split("T")[0]
+      const today = todayIST()
       if (today !== mountedDate.current) {
         mountedDate.current = today
         router.refresh()

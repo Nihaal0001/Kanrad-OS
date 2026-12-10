@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { CheckCircle2 } from "lucide-react"
 
 import { createPayment } from "@/actions/finance"
-import { formatCurrency, formatDate, friendlyError, cn } from "@/lib/utils"
+import { formatCurrency, formatDate, friendlyError, cn, todayIST } from "@/lib/utils"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -60,7 +60,7 @@ export function ReceivablesList({ receivables: initialReceivables }: { receivabl
   const [payingId, setPayingId] = useState<string | null>(null)
   const [method, setMethod] = useState<string>("bank_transfer")
   const [reference, setReference] = useState("")
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10))
+  const [paymentDate, setPaymentDate] = useState(todayIST())
   const [submitting, setSubmitting] = useState(false)
 
   const total = receivables.reduce((s, r) => s + r.amount_due, 0)
@@ -70,7 +70,7 @@ export function ReceivablesList({ receivables: initialReceivables }: { receivabl
     setPayingId(id)
     setMethod("bank_transfer")
     setReference("")
-    setPaymentDate(new Date().toISOString().slice(0, 10))
+    setPaymentDate(todayIST())
   }
 
   async function handleConfirmPayment() {

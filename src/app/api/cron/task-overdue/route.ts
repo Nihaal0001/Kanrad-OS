@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { todayIST } from "@/lib/utils"
 
 export const dynamic = "force-dynamic"
 
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
   }
 
   const admin = createAdminClient()
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayIST()
 
   // Tasks past due that aren't done/cancelled
   const { data: overdue, error } = await admin
