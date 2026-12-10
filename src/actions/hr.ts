@@ -502,7 +502,9 @@ export async function getLeaves(filters?: { status?: string; worker_id?: string 
 }
 
 export async function createLeave(formData: LeaveFormData) {
-  const validated = leaveSchema.parse(formData)
+  const parsed = leaveSchema.safeParse(formData)
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid leave request" }
+  const validated = parsed.data
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -520,7 +522,10 @@ export async function createLeave(formData: LeaveFormData) {
     .select()
     .single()
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error("[createLeave] insert failed:", error.message)
+    return { error: "Could not save the leave request. Please check the details and try again." }
+  }
 
   revalidatePath("/hr/leaves")
   return { data }

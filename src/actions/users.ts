@@ -36,15 +36,22 @@ export async function createUser(data: {
   const auth = await requireAdmin()
   if ("error" in auth) return auth
 
-  const adminClient = createAdminClient()
+  // Validate everything BEFORE any write, so a bad request can never leave half a user behind
+  const full_name = (data.full_name ?? "").trim()
+  const email = (data.email ?? "").trim().toLowerCase()
+  if (full_name.length < 2) return { error: "Enter the person's full name." }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: "Enter a valid email address." }
+  if ((data.password ?? "").length < 8) return { error: "The password must be at least 8 characters." }
+  if (!Array.isArray(data.departments)) return { error: "Choose valid departments." }
 
+  const adminClient = createAdminClient()
   const portal = await getPortal()
 
   const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-    email: data.email,
+    email,
     password: data.password,
     email_confirm: true,
-    user_metadata: { full_name: data.full_name },
+    user_metadata: { full_name },
   })
 
   // The email already has a login (logins are shared across portals): give that login access to THIS
@@ -52,8 +59,11 @@ export async function createUser(data: {
   let loginId: string
   let existingLogin = false
   if (authError) {
-    const existingId = /already|registered|exists/i.test(authError.message) ? await findLoginIdByEmail(adminClient, data.email) : null
-    if (!existingId) return { error: authError.message }
+    const existingId = /already|registered|exists/i.test(authError.message) ? await findLoginIdByEmail(adminClient, email) : null
+    if (!existingId) {
+      console.error("[createUser] login creation failed:", authError.message)
+      return { error: "Could not create the login. Check the email address and try again." }
+    }
     loginId = existingId
     existingLogin = true
   } else {
@@ -61,21 +71,43 @@ export async function createUser(data: {
   }
 
   const role = data.is_admin ? "admin" : "worker"
+  const fields = {
+    full_name,
+    email,
+    role,
+    phone: data.phone || null,
+    department: data.departments.length > 0 ? data.departments.join(",") : null,
+    is_active: true,
+  }
 
-  // Upsert profile (trigger may already have created it)
-  const { error: profileError } = await adminClient
-    .from("profiles")
-    .upsert({
-      auth_id: loginId,
-      full_name: data.full_name,
-      email: data.email,
-      role,
-      phone: data.phone || null,
-      department: data.departments.length > 0 ? data.departments.join(",") : null,
-      is_active: true,
-    }, { onConflict: "auth_id" })
+  // The unique index on auth_id is partial (WHERE auth_id IS NOT NULL), so ON CONFLICT (auth_id) is
+  // not valid here. Look the profile up and update it, or insert it (the sign-up trigger may have
+  // created one already).
+  let profileError: { message: string } | null = null
+  const { data: existing, error: lookupError } = await adminClient
+    .from("profiles").select("id").eq("auth_id", loginId).maybeSingle()
+  if (lookupError) {
+    profileError = lookupError
+  } else if (existing) {
+    profileError = (await adminClient.from("profiles").update(fields).eq("id", existing.id)).error
+  } else {
+    profileError = (await adminClient.from("profiles").insert({ auth_id: loginId, ...fields })).error
+  }
 
-  if (profileError) return { error: profileError.message }
+  if (profileError) {
+    console.error("[createUser] profile write failed:", profileError.message)
+    // Compensate: a login we just created must not be left without a working profile
+    if (!existingLogin) {
+      await adminClient.from("profiles").delete().eq("auth_id", loginId)
+      if (portal === "cooker") await runInPortal("houseware", () => createAdminClient().from("profiles").delete().eq("auth_id", loginId))
+      await adminClient.auth.admin.deleteUser(loginId)
+    }
+    return {
+      error: /duplicate|unique/i.test(profileError.message)
+        ? "A user with this email already exists in this portal."
+        : "Could not finish creating the user, so nothing was saved. Please try again.",
+    }
+  }
 
   // A brand-new login created from the Cookers portal must not become a Houseware user: the sign-up
   // trigger gives every new login a Houseware profile, so remove that one.
@@ -90,9 +122,9 @@ export async function createUser(data: {
   await logAudit({
     entityType: "user",
     entityId: loginId,
-    entityLabel: data.full_name,
+    entityLabel: full_name,
     action: "created",
-    newValues: { email: data.email, role, departments: data.departments },
+    newValues: { email, role, departments: data.departments },
   })
 
   return { success: true }
