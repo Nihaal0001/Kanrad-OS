@@ -24,6 +24,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { todayIST } from "@/lib/utils"
+import { submitOnce } from "@/lib/request-id"
 
 const INDIAN_STATES = [
   "Andaman and Nicobar Islands",
@@ -203,7 +204,7 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
   async function onSubmit(data: InvoiceFormData) {
     setLoading(true)
     setError(null)
-    const result = await createInvoice(data)
+    const result = await submitOnce("createInvoice", (request_id) => createInvoice({ ...data, request_id }))
     setLoading(false)
 
     if (result.error) {

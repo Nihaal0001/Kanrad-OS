@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { todayIST } from "@/lib/utils"
+import { submitOnce } from "@/lib/request-id"
 
 interface PaymentFormProps {
   invoiceId: string
@@ -78,7 +79,7 @@ export function PaymentForm({ invoiceId, invoiceNumber, outstanding, trigger }: 
   async function onSubmit(data: PaymentFormData) {
     setLoading(true)
     setError(null)
-    const result = await createPayment(data)
+    const result = await submitOnce("createPayment", (request_id) => createPayment({ ...data, request_id }))
     setLoading(false)
 
     if (result.error) {

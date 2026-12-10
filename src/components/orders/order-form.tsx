@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/card"
 import { ProductSelect } from "@/components/orders/product-select"
 import { Separator } from "@/components/ui/separator"
+import { submitOnce } from "@/lib/request-id"
 
 interface BomProduct {
   id: string
@@ -106,7 +107,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
         toast.success("Order updated")
         router.push(`/orders/${order.id}`)
       } else {
-        const result = await createOrder(submitData)
+        const result = await submitOnce("createOrder", (request_id) => createOrder({ ...submitData, request_id }))
         if (result && "error" in result && result.error) { setError(result.error); toast.error(result.error); return }
         if (result && "data" in result && result.data) { toast.success("Order created"); router.push("/orders") }
       }

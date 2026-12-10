@@ -15,7 +15,7 @@ import {
   type PurchaseOrderFormData,
 } from "@/lib/validators/inventory"
 import { logAudit } from "@/actions/audit"
-import { withDedupe } from "@/lib/idempotency"
+import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
 async function requireAdmin() {
   const supabase = await createClient()
@@ -504,8 +504,8 @@ export async function getStockTransactions(materialId: string) {
   )()
 }
 
-export async function createStockTransaction(formData: StockAdjustmentFormData) {
-  return withDedupe("createStockTransaction", formData, () => createStockTransactionImpl(formData))
+export async function createStockTransaction(formData: StockAdjustmentFormData & WithRequestId) {
+  return withRequestId("createStockTransaction", formData, (formData) => createStockTransactionImpl(formData as StockAdjustmentFormData))
 }
 
 async function createStockTransactionImpl(formData: StockAdjustmentFormData) {
@@ -637,8 +637,8 @@ export async function getPurchaseOrder(id: string) {
   )()
 }
 
-export async function createPurchaseOrder(formData: PurchaseOrderFormData) {
-  return withDedupe("createPurchaseOrder", formData, () => createPurchaseOrderImpl(formData))
+export async function createPurchaseOrder(formData: PurchaseOrderFormData & WithRequestId) {
+  return withRequestId("createPurchaseOrder", formData, (formData) => createPurchaseOrderImpl(formData as PurchaseOrderFormData))
 }
 
 async function createPurchaseOrderImpl(formData: PurchaseOrderFormData) {

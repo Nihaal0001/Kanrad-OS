@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { submitOnce } from "@/lib/request-id"
 
 const TRANSACTION_TYPES = [
   { value: "purchase_in", label: "Purchase In (+)" },
@@ -63,7 +64,7 @@ export function StockAdjustmentForm({ material }: StockAdjustmentFormProps) {
     setError(null)
 
     try {
-      const result = await createStockTransaction(data)
+      const result = await submitOnce("createStockTransaction", (request_id) => createStockTransaction({ ...data, request_id }))
       if (result && "error" in result && result.error) {
         setError(result.error)
         toast.error(result.error)

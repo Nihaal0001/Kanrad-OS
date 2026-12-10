@@ -10,7 +10,7 @@ import {
   type PurchaseInvoiceFormData,
   type PurchasePaymentFormData,
 } from "@/lib/validators/purchase-invoices"
-import { withDedupe } from "@/lib/idempotency"
+import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
 const VALID_PURCHASE_INVOICE_STATUSES = [
   "draft", "received", "paid", "partially_paid", "overdue", "cancelled",
@@ -162,8 +162,8 @@ export async function getPurchaseInvoice(id: string) {
   }
 }
 
-export async function createPurchaseInvoice(formData: PurchaseInvoiceFormData) {
-  return withDedupe("createPurchaseInvoice", formData, () => createPurchaseInvoiceImpl(formData))
+export async function createPurchaseInvoice(formData: PurchaseInvoiceFormData & WithRequestId) {
+  return withRequestId("createPurchaseInvoice", formData, (formData) => createPurchaseInvoiceImpl(formData as PurchaseInvoiceFormData))
 }
 
 async function createPurchaseInvoiceImpl(formData: PurchaseInvoiceFormData) {
@@ -426,8 +426,8 @@ export async function deletePurchaseInvoice(id: string) {
 
 // ===== Purchase Payments =====
 
-export async function createPurchasePayment(formData: PurchasePaymentFormData) {
-  return withDedupe("createPurchasePayment", formData, () => createPurchasePaymentImpl(formData))
+export async function createPurchasePayment(formData: PurchasePaymentFormData & WithRequestId) {
+  return withRequestId("createPurchasePayment", formData, (formData) => createPurchasePaymentImpl(formData as PurchasePaymentFormData))
 }
 
 async function createPurchasePaymentImpl(formData: PurchasePaymentFormData) {

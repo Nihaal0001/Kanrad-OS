@@ -16,6 +16,7 @@ import { DatePicker } from "@/components/ui/date-picker"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ProductSelect } from "@/components/orders/product-select"
+import { submitOnce } from "@/lib/request-id"
 
 interface Material {
   id: string; sku: string; name: string; unit: string; currentStock: number; cost: number
@@ -149,8 +150,7 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
     setError(null)
     try {
       const size = createNew ? circleSize(newName) : null
-      const res = await addStockEntry({
-        direction: "purchase",
+      const res = await submitOnce("addStockEntry", (request_id) => addStockEntry({ request_id, direction: "purchase",
         party_name: supplierName.trim(),
         party_gst: supplierGst.trim(),
         place_of_supply: placeOfSupply.trim(),
@@ -177,7 +177,7 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
               }
             : undefined,
         }],
-      })
+      }))
       if ("duplicate" in res && res.duplicate) { setDuplicateNote(res.duplicate); setAllowDuplicate(false); setAskOpen(false); return }
       if (!("data" in res) || !res.data) {
         const msg = "error" in res && res.error ? res.error : "Could not add the stock"

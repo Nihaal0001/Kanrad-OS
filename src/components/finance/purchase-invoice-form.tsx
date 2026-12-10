@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { todayIST } from "@/lib/utils"
+import { submitOnce } from "@/lib/request-id"
 
 const INDIAN_STATES = [
   "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam",
@@ -159,7 +160,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
   async function onSubmit(data: PurchaseInvoiceFormData) {
     setLoading(true)
     setError(null)
-    const result = await createPurchaseInvoice(data)
+    const result = await submitOnce("createPurchaseInvoice", (request_id) => createPurchaseInvoice({ ...data, request_id }))
     setLoading(false)
 
     if ("error" in result && result.error) {

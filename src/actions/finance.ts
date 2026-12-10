@@ -16,7 +16,7 @@ import {
 import { logAudit } from "@/actions/audit"
 import { effectiveCostPerUnit } from "@/lib/costing"
 import { getMaterialsForOrders } from "@/actions/inventory"
-import { withDedupe } from "@/lib/idempotency"
+import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
 // ===== Invoices =====
 
@@ -93,8 +93,8 @@ export async function getInvoice(id: string) {
   )()
 }
 
-export async function createInvoice(formData: InvoiceFormData) {
-  return withDedupe("createInvoice", formData, () => createInvoiceImpl(formData))
+export async function createInvoice(formData: InvoiceFormData & WithRequestId) {
+  return withRequestId("createInvoice", formData, (formData) => createInvoiceImpl(formData as InvoiceFormData))
 }
 
 async function createInvoiceImpl(formData: InvoiceFormData) {
@@ -335,8 +335,8 @@ export const getPayments = unstable_cache(
   { tags: ["payments"], revalidate: 60 }
 )
 
-export async function createPayment(formData: PaymentFormData) {
-  return withDedupe("createPayment", formData, () => createPaymentImpl(formData))
+export async function createPayment(formData: PaymentFormData & WithRequestId) {
+  return withRequestId("createPayment", formData, (formData) => createPaymentImpl(formData as PaymentFormData))
 }
 
 async function createPaymentImpl(formData: PaymentFormData) {

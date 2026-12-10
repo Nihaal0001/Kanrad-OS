@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { submitOnce } from "@/lib/request-id"
 
 export function RejectionForm() {
   const router = useRouter()
@@ -46,7 +47,7 @@ export function RejectionForm() {
   })
 
   async function onSubmit(data: RejectionFormData) {
-    const result = await createRejection(data)
+    const result = await submitOnce("createRejection", (request_id) => createRejection({ ...data, request_id }))
     if ("error" in result && result.error) {
       toast.error(friendlyError(result.error))
       return

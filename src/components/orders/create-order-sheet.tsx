@@ -26,6 +26,7 @@ import {
 import { CustomerSelect } from "@/components/orders/customer-select"
 import { ProductSelect } from "@/components/orders/product-select"
 import { useState } from "react"
+import { submitOnce } from "@/lib/request-id"
 
 interface BomProduct {
   id: string
@@ -94,7 +95,7 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
 
   function onSubmit(data: OrderFormData, asDraft?: boolean) {
     startTransition(async () => {
-      const result = await createOrder({ ...data, status: asDraft ? "draft" : "confirmed" })
+      const result = await submitOnce("createOrder", (request_id) => createOrder({ request_id, ...data, status: asDraft ? "draft" : "confirmed" }))
       if (result && "error" in result && result.error) { toast.error(result.error); return }
       if (result && "data" in result && result.data) {
         toast.success("Order created")

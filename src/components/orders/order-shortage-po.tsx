@@ -26,6 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { submitOnce } from "@/lib/request-id"
 
 export interface ShortageMaterial {
   id: string
@@ -136,8 +137,7 @@ export function OrderShortagePO({ orderId, shortages, suppliers }: OrderShortage
       : null
     const unitPrice = circleLine?.unitPrice ?? row.price
     updateRow(s.id, { submitting: true })
-    const result = await createPurchaseOrder({
-      supplier_id: row.supplierId,
+    const result = await submitOnce("createPurchaseOrder", (request_id) => createPurchaseOrder({ request_id, supplier_id: row.supplierId,
       order_date: row.orderDate,
       expected_date: row.expectedDate,
       tax_rate: Number(row.taxRate) || 0,
@@ -161,7 +161,7 @@ export function OrderShortagePO({ orderId, shortages, suppliers }: OrderShortage
           ib_plate_price: s.circle_type === "ib" ? row.ibPlatePrice : null,
         },
       ],
-    })
+    }))
 
     if ("error" in result && result.error) {
       updateRow(s.id, { submitting: false })

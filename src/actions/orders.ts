@@ -8,7 +8,7 @@ import { orderSchema, type OrderFormData } from "@/lib/validators/order"
 import { logAudit } from "@/actions/audit"
 import type { OrderItem } from "@/lib/supabase/types"
 import { getOrderStyleSummary } from "@/lib/order-styles"
-import { withDedupe } from "@/lib/idempotency"
+import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
 export const getOrders = unstable_cache(
   async (filters?: { status?: string; priority?: string; search?: string }) => {
@@ -61,8 +61,8 @@ export async function getOrder(id: string) {
 
 const VALID_ORDER_STATUSES = ["draft", "confirmed", "in_production", "completed", "dispatched", "cancelled"] as const
 
-export async function createOrder(formData: OrderFormData) {
-  return withDedupe("createOrder", formData, () => createOrderImpl(formData))
+export async function createOrder(formData: OrderFormData & WithRequestId) {
+  return withRequestId("createOrder", formData, (formData) => createOrderImpl(formData as OrderFormData))
 }
 
 async function createOrderImpl(formData: OrderFormData) {

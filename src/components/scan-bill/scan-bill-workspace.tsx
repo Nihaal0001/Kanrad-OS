@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CustomerSelect } from "@/components/orders/customer-select"
 import { ProductSelect } from "@/components/orders/product-select"
+import { submitOnce } from "@/lib/request-id"
 
 type Direction = "purchase" | "sales"
 
@@ -317,8 +318,7 @@ export function ScanBillWorkspace({ customers }: Props) {
     setBusy("saving")
     setError(null)
     try {
-      const res = await confirmScannedBill({
-        direction,
+      const res = await submitOnce("confirmScannedBill", (request_id) => confirmScannedBill({ request_id, direction,
         party_name: partyName.trim(),
         party_gst: partyGst.trim(),
         party_address: direction === "sales" ? partyAddress.trim() : "",
@@ -356,7 +356,7 @@ export function ScanBillWorkspace({ customers }: Props) {
               : undefined,
           }
         }),
-      })
+      }))
       if ("duplicate" in res && res.duplicate) { setDuplicateNote(res.duplicate); setAllowDuplicate(false); setAskOpen(false); return }
       if ("error" in res && res.error) { setError(res.error); toast.error(res.error); setAskOpen(false); return }
       const d = res.data!
