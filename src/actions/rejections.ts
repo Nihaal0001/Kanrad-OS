@@ -92,7 +92,9 @@ export async function createRejection(formData: RejectionFormData) {
 }
 
 export async function approveRejectionReturn(id: string, formData: ApproveReturnFormData) {
-  const validated = approveReturnSchema.parse(formData)
+  const parsed = approveReturnSchema.safeParse(formData)
+  if (!parsed.success) return { error: "Choose a valid return type." }
+  const validated = parsed.data
   const supabase = await createClient()
 
   const {
@@ -104,10 +106,15 @@ export async function approveRejectionReturn(id: string, formData: ApproveReturn
     .from("rejections")
     .update({ return_type: validated.return_type })
     .eq("id", id)
+    .is("return_type", null) // only a pending rejection can be decided, and only once
     .select()
-    .single()
+    .maybeSingle()
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error("[approveRejectionReturn] update failed:", error.message)
+    return { error: "Could not record the return type. Please try again." }
+  }
+  if (!data) return { error: "This rejection has already been decided (or no longer exists)." }
 
   void logAudit({
     entityType: "rejection",
