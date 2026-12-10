@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { logAudit } from "@/actions/audit"
 import { creditNoteSchema, type CreditNoteFormData } from "@/lib/validators/credit-notes"
+import { withDedupe } from "@/lib/idempotency"
 
 export async function getCreditNotes(filters?: { invoice_id?: string; status?: string }) {
   const supabase = await createClient()
@@ -33,6 +34,10 @@ export async function getCreditNote(id: string) {
 }
 
 export async function createCreditNote(formData: CreditNoteFormData) {
+  return withDedupe("createCreditNote", formData, () => createCreditNoteImpl(formData))
+}
+
+async function createCreditNoteImpl(formData: CreditNoteFormData) {
   const validated = creditNoteSchema.parse(formData)
   const supabase = await createClient()
 

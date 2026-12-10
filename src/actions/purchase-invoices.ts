@@ -10,6 +10,7 @@ import {
   type PurchaseInvoiceFormData,
   type PurchasePaymentFormData,
 } from "@/lib/validators/purchase-invoices"
+import { withDedupe } from "@/lib/idempotency"
 
 const VALID_PURCHASE_INVOICE_STATUSES = [
   "draft", "received", "paid", "partially_paid", "overdue", "cancelled",
@@ -162,6 +163,10 @@ export async function getPurchaseInvoice(id: string) {
 }
 
 export async function createPurchaseInvoice(formData: PurchaseInvoiceFormData) {
+  return withDedupe("createPurchaseInvoice", formData, () => createPurchaseInvoiceImpl(formData))
+}
+
+async function createPurchaseInvoiceImpl(formData: PurchaseInvoiceFormData) {
   const validated = purchaseInvoiceSchema.parse(formData)
   const supabase = await createClient()
 
@@ -422,6 +427,10 @@ export async function deletePurchaseInvoice(id: string) {
 // ===== Purchase Payments =====
 
 export async function createPurchasePayment(formData: PurchasePaymentFormData) {
+  return withDedupe("createPurchasePayment", formData, () => createPurchasePaymentImpl(formData))
+}
+
+async function createPurchasePaymentImpl(formData: PurchasePaymentFormData) {
   const parsed = purchasePaymentSchema.safeParse(formData)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid payment" }
   const validated = parsed.data

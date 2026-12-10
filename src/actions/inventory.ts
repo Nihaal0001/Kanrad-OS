@@ -15,6 +15,7 @@ import {
   type PurchaseOrderFormData,
 } from "@/lib/validators/inventory"
 import { logAudit } from "@/actions/audit"
+import { withDedupe } from "@/lib/idempotency"
 
 async function requireAdmin() {
   const supabase = await createClient()
@@ -504,6 +505,10 @@ export async function getStockTransactions(materialId: string) {
 }
 
 export async function createStockTransaction(formData: StockAdjustmentFormData) {
+  return withDedupe("createStockTransaction", formData, () => createStockTransactionImpl(formData))
+}
+
+async function createStockTransactionImpl(formData: StockAdjustmentFormData) {
   const auth = await requireAdmin()
   if ("error" in auth) return auth
   const { supabase } = auth
@@ -633,6 +638,10 @@ export async function getPurchaseOrder(id: string) {
 }
 
 export async function createPurchaseOrder(formData: PurchaseOrderFormData) {
+  return withDedupe("createPurchaseOrder", formData, () => createPurchaseOrderImpl(formData))
+}
+
+async function createPurchaseOrderImpl(formData: PurchaseOrderFormData) {
   const parsed = purchaseOrderSchema.safeParse(formData)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid purchase order details" }
   const validated = parsed.data

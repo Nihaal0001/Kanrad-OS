@@ -11,6 +11,7 @@ import {
   type ExpenseFormData,
   type ExpenseCategoryFormData,
 } from "@/lib/validators/expenses"
+import { withDedupe } from "@/lib/idempotency"
 
 // ===== Expense Categories =====
 
@@ -118,6 +119,10 @@ export async function getExpenses(filters?: { category_id?: string; from?: strin
 }
 
 export async function createExpense(formData: ExpenseFormData) {
+  return withDedupe("createExpense", formData, () => createExpenseImpl(formData))
+}
+
+async function createExpenseImpl(formData: ExpenseFormData) {
   const validated = expenseSchema.parse(formData)
   const supabase = await createClient()
 

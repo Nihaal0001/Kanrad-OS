@@ -4,26 +4,26 @@ Baseline (HEAD 752635b, migration 00092): typecheck 0 errors, eslint 0 errors / 
 No disposable database exists (Docker is not installed and there is a single Supabase project), so migrations here are
 self-testing (each runs a rolled-back test inside the migration) and were applied once to the live Kanrad ERP project.
 
-## Summary (as of commit 7882a81)
+## Summary (as of batch 3, work in progress)
 
 | Group | Count | Findings |
 |---|---|---|
-| Fixed and verified | 10 | 7, 8, 9, 14, 16, 23, 24, 25, 26, 35 |
-| Not reproduced on current code | 2 | 12 (optional invoice number — exact failing screen needed; do not change), 27 (loss approval works; hardened) |
-| **Fixed or confirmed — total** | **12** | |
+| Fixed and verified | 11 | 1, 7, 8, 9, 14, 16, 23, 24, 25, 26, 35 |
+| Not reproduced on current code | 3 | 12 (optional invoice number — exact failing screen needed; do not change), 17 (dashboard isolation; regression test added), 27 (loss approval works; hardened) |
+| **Fixed or confirmed — total** | **14** | |
 | Partly fixed | 3 | 15 (contact remove button only), 19 (removal block only; reversal is #20), 34 (eligibility only; preview/confirm screen outstanding) |
 | Configuration | 1 | 37 (office GPS set by owner; confirm on site) |
-| Open | 22 | 1, 2, 3, 4, 5, 6, 10, 11, 13, 17, 18, 20, 21, 22, 28, 29, 30 (deferred by owner), 31, 32, 33, 36, 38 |
-| **Remaining — total** | **26** | |
+| Open | 20 | 2, 3, 4, 5, 6, 10, 11, 13, 18, 20, 21, 22, 28, 29, 30 (deferred by owner), 31, 32, 33, 36, 38 |
+| **Remaining — total** | **24** | |
 
 Status key: FIXED = reproduced, fixed and verified through the real server action · NOT REPRODUCED = works on current code ·
 OPEN = not yet investigated or fixed in this pass.
 
 | # | Finding | Status | Root cause / note | Verification |
 |---|---------|--------|-------------------|--------------|
-| 1 | Duplicate record after Save | OPEN | Needs per-form audit | — |
+| 1 | Duplicate record after Save | **FIXED** (server) / client audited | Every create form already disables Submit while pending; the server now refuses an identical request inside 20 s (`withDedupe`, migration 00094) for 11 create actions: PO, sales invoice, purchase bill, both payments, expense, order, scanned bill, stock adjustment, credit note, rejection. A failed first attempt releases its key so retry works. Six server-rendered status forms (invoice/bill/credit-note detail, leaves, payroll, login) still lack a pending state | tests/e2e/duplicate-submit.sh: 6 concurrent identical POs -> 1 created, 5 refused; failed request twice -> fails for real both times; allowed again after the window; unit test for the key |
 | 2 | Add Stock no confirmation | OPEN | | — |
-| 3 | Item Master stale | OPEN | Cache tags verified fine (list refreshes on first read after a write, tested on Rejections); needs component-level check | — |
+| 3 | Item Master stale | OPEN (server side verified) | List re-reads fresh after a write on the server (tested on Rejections). Item Master client table state still to check in a browser | — |
 | 4 | Production 15–20 s, no progress | OPEN | | — |
 | 5 | Materials cannot be deleted | OPEN | Product decision: deactivate when referenced | — |
 | 6 | Dispatched orders cannot be cancelled | OPEN | Needs reversal workflow design | — |
@@ -37,7 +37,7 @@ OPEN = not yet investigated or fixed in this pass.
 | 14 | Invalid supplier email silent | **FIXED** | Native browser email check blocked submit without our message; forms are now `noValidate` so the visible field error shows | Typecheck/build; visual check in a browser still needed |
 | 15 | Icon-only delete unlabeled | **FIXED** (contacts) | Remove button had no accessible name; now labelled with the person's name. Other icon-only buttons not yet audited | — |
 | 16 | Warehouse "1 item, 0 units" | **FIXED** | Counts now pluralised from real numbers (`pluralize`) | Unit tests |
-| 17 | Cooker dashboard shows Houseware numbers | OPEN | Must verify first: portal isolation was tested for data, dashboard cards not | — |
+| 17 | Cooker dashboard shows Houseware numbers | NOT REPRODUCED (regression test added) | Dashboard stats use the portal-aware cache + admin client; with deliberately different fixtures each portal shows its own counts, on first read and cached read, in either order. Other dashboard widgets (AI insights panel) not separately verified | tests/e2e/dashboard-isolation.sh: Houseware 2/2, Cookers 4/1, matches the database |
 | 18 | Market Intel aluminium "depleted" | OPEN | | — |
 | 19 | Supplier deletable with open payable | **FIXED** (block); reversal OPEN | Supplier removal now refuses while unpaid bills or open POs exist. The payable void/reverse workflow (finding 20) is still to build | Real action, both portals |
 | 20 | Wrong payable cannot be reversed | OPEN | Needs void/reverse workflow | — |

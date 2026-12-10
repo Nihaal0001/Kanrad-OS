@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { logAudit } from "@/actions/audit"
 import { createInvoice } from "@/actions/finance"
 import { billDueDateFromToday } from "@/lib/payment-terms"
+import { withDedupe } from "@/lib/idempotency"
 
 const lineSchema = z.object({
   description: z.string().min(1, "Every line needs a description"),
@@ -70,6 +71,10 @@ function bust(direction: "purchase" | "sales") {
  * Sales bill → receivable only (stock is not touched). Runs only after the user said yes.
  */
 export async function confirmScannedBill(input: ScannedBillPayload) {
+  return withDedupe("confirmScannedBill", input, () => confirmScannedBillImpl(input))
+}
+
+async function confirmScannedBillImpl(input: ScannedBillPayload) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }

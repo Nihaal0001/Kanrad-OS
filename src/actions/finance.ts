@@ -16,6 +16,7 @@ import {
 import { logAudit } from "@/actions/audit"
 import { effectiveCostPerUnit } from "@/lib/costing"
 import { getMaterialsForOrders } from "@/actions/inventory"
+import { withDedupe } from "@/lib/idempotency"
 
 // ===== Invoices =====
 
@@ -93,6 +94,10 @@ export async function getInvoice(id: string) {
 }
 
 export async function createInvoice(formData: InvoiceFormData) {
+  return withDedupe("createInvoice", formData, () => createInvoiceImpl(formData))
+}
+
+async function createInvoiceImpl(formData: InvoiceFormData) {
   const validated = invoiceSchema.parse(formData)
   const supabase = await createClient()
 
@@ -331,6 +336,10 @@ export const getPayments = unstable_cache(
 )
 
 export async function createPayment(formData: PaymentFormData) {
+  return withDedupe("createPayment", formData, () => createPaymentImpl(formData))
+}
+
+async function createPaymentImpl(formData: PaymentFormData) {
   const parsed = paymentSchema.safeParse(formData)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid payment" }
   const validated = parsed.data
