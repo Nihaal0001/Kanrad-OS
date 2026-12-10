@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { SubmitButton } from "@/components/shared/submit-button"
 
 const STATUS_STYLES: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -66,14 +67,14 @@ export default async function CreditNoteDetailPage({ params }: Props) {
           </Badge>
           {cn.status === "draft" && (
             <form action={issue}>
-              <Button type="submit" size="sm" variant="outline">Issue</Button>
+              <SubmitButton type="submit" size="sm" variant="outline">Issue</SubmitButton>
             </form>
           )}
           {cn.status !== "cancelled" && (
             <form action={cancel}>
-              <Button type="submit" size="sm" variant="ghost" className="text-destructive hover:text-destructive">
+              <SubmitButton type="submit" size="sm" variant="ghost" className="text-destructive hover:text-destructive">
                 Cancel
-              </Button>
+              </SubmitButton>
             </form>
           )}
           {cn.status === "draft" && (

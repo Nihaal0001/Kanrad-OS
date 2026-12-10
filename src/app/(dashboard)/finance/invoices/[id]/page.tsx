@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
+import { SubmitButton } from "@/components/shared/submit-button"
 
 const STATUS_STYLES: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -87,9 +88,9 @@ export default async function InvoiceDetailPage({ params }: Props) {
 
           {invoice.status === "draft" && (
             <form action={markSent}>
-              <Button type="submit" size="sm" variant="outline">
+              <SubmitButton type="submit" size="sm" variant="outline">
                 Mark as Sent
-              </Button>
+              </SubmitButton>
             </form>
           )}
 
@@ -103,14 +104,14 @@ export default async function InvoiceDetailPage({ params }: Props) {
 
           {invoice.status !== "cancelled" && invoice.status !== "paid" && (
             <form action={cancelInvoice}>
-              <Button
+              <SubmitButton
                 type="submit"
                 size="sm"
                 variant="ghost"
                 className="text-destructive hover:text-destructive"
               >
                 Cancel Invoice
-              </Button>
+              </SubmitButton>
             </form>
           )}
 
