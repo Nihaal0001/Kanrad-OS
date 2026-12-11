@@ -76,13 +76,14 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 37 | Office GPS | **Requires owner on-site confirmation** | Set 3 Dec from a Maps pin (12.8154086, 77.6653965, 150 m) | Owner on site |
 | 38 | Bill scan cannot tell which side is Kanrad | Unit-verified | Direction now decided by GSTIN (Settings) before name matching; both-sides-us/unknown still makes the user choose. Gemini not called | Browser with a real bill (uses AI credits) |
 
-## Counts
-- Staging-verified (database/server): 1, 6, 10 (rounding), 17 → **4** (+ the 11 items verified earlier on production fixtures that still need a staging re-run: 7, 19, 23, 24, 25, 26, 27, 35 and unit-verified 8, 9, 16)
-- Code only / needs browser: 2, 3, 11, 13, 14, 15, 21, 22, 28, 29, 32, 33, 36, 38 → **14**
-- Open (not built or needs a decision): 4, 5, 20, 31, 34 → **5**
-- Not reproduced from source: 12, 18, 27 → **3**
-- Deferred / owner: 30, 37 → **2**
-- **Fixed per the browser+database rule: 0** until the browser checklist runs.
+## Counts (38 findings)
+- Staging-verified (database/server workflow): 1, 6, 10 (rounding), 17 → **4**
+- Verified earlier (production ZQA fixtures or unit tests); staging re-run still to do: 7, 8, 9, 16, 19, 23, 24, 25, 26, 35 → **10**
+- Code only, needs browser: 2, 3, 11, 13, 14, 15, 21, 22, 28, 29, 32, 36, 38 → **13**
+- Open (not built, or needs a decision): 4, 5, 20, 31, 34 → **5**
+- Not reproduced from source: 12, 18, 27, 33 → **4**
+- Deferred / owner action: 30, 37 → **2**
+- **Fixed per the browser + database rule: 0** until the browser checklist runs.
 
 ## Decisions needed (recommendation first)
 1. **Payment-before-reversal (invoices, dispatches).** Built: an invoice with payments cannot be reversed; reverse the payments first (blocker is named). *Recommended — keep.* Alternative: one atomic "reverse invoice and its payments".
