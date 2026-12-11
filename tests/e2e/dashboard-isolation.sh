@@ -3,7 +3,10 @@
 # Seeds deliberately different disposable ZQA orders in Houseware and Cookers, then checks that each
 # portal's dashboard shows its OWN counts (compared with the database truth). Cleans up after itself.
 cd "$(dirname "$0")/../.."
-set -a; . ./.env.local 2>/dev/null; set +a
+# QA tests run against STAGING only. Refuses the production project.
+set -a; . ./${ENVFILE:-.env.staging} 2>/dev/null; set +a
+case "$NEXT_PUBLIC_SUPABASE_URL" in *bdskmkfubdmmzvntzzgu*) echo "refusing to run against production"; exit 1;; esac
+case "$NEXT_PUBLIC_SUPABASE_URL" in *ntdalkznmbslsckaqzvr*) ;; *) echo "not the staging project"; exit 1;; esac
 U=$NEXT_PUBLIC_SUPABASE_URL; K=$SUPABASE_SERVICE_ROLE_KEY; B=http://localhost:3112; PW="Tst-$(date +%s)-Ds4!"
 T=$(mktemp -d)
 pkill -f "next start -p 3112" 2>/dev/null; sleep 1; (npx next start -p 3112 > $T/next.log 2>&1 &); until curl -s -o /dev/null $B/auth/login; do sleep 1; done

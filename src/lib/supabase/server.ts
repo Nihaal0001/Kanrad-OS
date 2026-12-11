@@ -2,13 +2,14 @@ import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 
 import { portalFetch } from "@/lib/portal/server"
+import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config"
 
 export async function createClient() {
   const cookieStore = await cookies()
 
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl(),
+    supabaseAnonKey(),
     {
       global: { fetch: portalFetch },
       cookies: {
