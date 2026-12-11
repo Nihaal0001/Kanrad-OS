@@ -57,8 +57,8 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 1 | Duplicate record after Save | Staging-verified (server) | Per-submission request IDs; `request_dedupe` now records in_progress/completed/failed + created record. Completed retry returns the same record; in-progress retry says "still being saved"; failed retry runs again; stale claim recoverable; two intentional identical entries both saved; same ID in two portals → one each | Browser double-click check; pending-state buttons |
 | 2 | Add Stock no confirmation | Needs browser | Source already has a "Add this stock?" confirmation dialog and a success toast; not reproduced from code | Browser; exact screen if it still fails |
 | 3 | Item Master stale | Code only | Every material mutation revalidates the `materials` tag; user create/role/delete did not refresh worker caches (fixed). Item Master table keeps no copy of its rows | Browser reproduction on staging |
-| 4 | Production slow / no progress | **Built on staging (00105) — database-verified, browser timing pending** | Measured on staging from this machine (~128 ms/round trip): previous logic 20 round trips, median 1.3–1.9 s (3 materials), 1.6 s (12 materials); new single transaction 0.43 s / 0.45 s. The reported 15–20 s was NOT reproduced here — it likely comes from Vercel→Supabase region distance multiplying round trips, which the fix removes; real Preview timing still needed. Now all-or-nothing (before, a mid-way failure left the log saved and stock half-updated). Costing unchanged. | Browser: time a save on the Preview; compare Inventory quantities |
-| 5 | Referenced material deactivation | **Built on staging (00104) — database-verified 34/34, browser check pending** | Rule you approved: open PO blocks, active BOM blocks (products listed), stock-on-hand warning, reason + permission + audit, Reactivate under Item Master → Inactive materials | Browser: deactivate dialog shows blockers/warning; reactivation |
+| 4 | Production slow / no progress | **Verified on staging (browser + database), with limits** | Single-transaction save (00105). Browser, Houseware: save ≈1.4 s, edit-down ≈1.6 s; Cookers edit-down ≈1.1 s (first-save stopwatch unreliable). Quantities: 5 pcs → 190 / 197.25 kg; 400 pcs refused with exact shortages and nothing changed; edit to 4 pcs → 192 / 197.8 kg. Database re-check (read-only): stock = FIFO batches = ledger in both portals; ledger −8.00 / −2.20 = 4 pcs × 2 and × 0.55. DB-suite: identical to previous logic (49/49). The reported 15–20 s is not reproduced on staging (network distance from Vercel not measurable here). | Time a save on the Preview from the owner's real location; FIFO order/ledger only DB-verified |
+| 5 | Referenced material deactivation | **Verified on staging (browser + database), with limits** | Browser, both portals: open-PO and active-BOM blockers name the PO / product; stock warning shows 40 kg ≈ ₹1,000; deactivate with reason → Inactive materials (reason shown) → reactivate with reason. Database: all test materials active again, stock intact; rules enforced by trigger (34/34). | Worker-role restriction checked only in DB suite, not in browser |
 | 6 | Dispatched orders cannot be cancelled | Staging-verified (DB) | `reverse_order_dispatch` + order-page "Reverse dispatch" dialog (reason required, permission-checked). After reversal the order returns to Completed so Cancel works | Browser |
 | 7 | Customer delete silent | Verified earlier on production ZQA fixtures; not re-run on staging | | Re-run on staging |
 | 8 | Date shift 00:00–05:30 IST | Unit-verified | IST helpers; unit tests across zones | Browser midnight check |
@@ -67,13 +67,13 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 11 | Cooker category dropdown empty | Code only | Empty dropdown now shows an inline "Add category" (`createCategory`, admin-only, duplicate-safe) in 3 forms | Browser |
 | 12 | Optional invoice number required | Not reproduced | Unchanged | Exact failing screen |
 | 13 | Missing costing blocks production silently | Code only | "Confirm Order" is now visible but disabled with the reason, instead of disappearing | Browser |
-| 14 | Invalid supplier email silent | Needs browser | `noValidate` + visible message | Browser |
+| 14 | Invalid supplier email silent | **Browser-verified (both portals)** | `noValidate` + visible message; entering `abc@` shows inline "Invalid email" and creates nothing (Codex, signed-in Preview, 11 Dec) | — |
 | 15 | Icon-only buttons unnamed | Code + unit test | Audit found 9 unnamed icon buttons (month nav ×2, task menu, PO menu, payment menu, date clear ×2, chat stop/mic, customers actions); all named; `tests/a11y-icon-buttons.test.ts` fails on any new unnamed icon button | Screen-reader/keyboard check |
 | 16 | "1 item, 0 units" | Unit-verified | `pluralize` | Browser |
 | 17 | Cooker dashboard shows Houseware numbers | Staging-verified | Dashboard isolation e2e PASS; per-portal AI caches unit-tested | Browser; Gemini not called (credits deferred) |
 | 18 | Market Intel aluminium "depleted" | Not reproduced | The word does not exist anywhere in the source | Screenshot of the screen |
 | 19 | Supplier deletable with open payable | Block verified earlier on production ZQA fixtures | | Re-run on staging |
-| 20 | Wrong payable cannot be reversed | **Built on staging (00102, Option 1) — database-verified 46/46, browser check pending** | Reverses the accounting entry, reason required, blocked while payments exist, stock untouched; amber warning in the dialog when the bill's PO received stock; Cancel button now only for drafts | Browser: Reverse bill dialog both portals |
+| 20 | Wrong payable cannot be reversed | **Verified on staging (browser + database), with limits** | Option 1 (accounting only). Browser, both portals: required reason, 40-unit stock warning, reversal shows Cancelled + reason + stock-unchanged banner, linked stock stays 40 kg, bill leaves Payables, extra `purchase_invoice_reversal` journal entry; paid bill has no Reverse button; draft shows Cancel. Database re-check: reversal entries balance and mirror the originals (₹1,180 per bill), reversed bills immutable (46/46). | Worker/finance permission and payment-then-reverse path checked only in DB suite; PB1 Payables disappearance not re-checked |
 | 21 | Attendance stale | Code only | Attendance rows are not cached; worker cache now refreshes on user changes | Browser |
 | 22 | Worker list stale | Code only | Same | Browser |
 | 23–26 | Add User, PO creation, leave requests | Verified earlier on production ZQA fixtures | PO creation e2e re-ran on staging in both portals (inside duplicate-submit) | Re-run Add User/leave on staging |
@@ -93,11 +93,13 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 ## Counts (38 findings)
 - Staging-verified (database/server workflow): 1, 6, 10 (rounding), 17 → **4**
 - Verified earlier (production ZQA fixtures or unit tests); staging re-run still to do: 7, 8, 9, 16, 19, 23, 24, 25, 26, 35 → **10**
-- Code only, needs browser: 2, 3, 11, 13, 14, 15, 21, 22, 28, 29, 32, 36, 38 → **13**
-- Built on staging, database-verified, browser pending: 4, 5, 20 (plus 31, 34 code-only above) → **5**
+- Code only, needs browser: 2, 3, 11, 13, 15, 21, 22, 28, 29, 31, 32, 34, 36, 38 → **14**
+- Browser-verified (form validation, both portals): 14 → **1**
+- Verified on staging in the browser AND the database, with the limits stated in each row: 4, 5, 20 → **3**
 - Not reproduced from source: 12, 18, 27, 33 → **4**
 - Deferred / owner action: 30, 37 → **2**
-- **Fixed per the browser + database rule: 0** until the browser checklist runs.
+- **Meet the browser + database rule on staging (limits in each row): 4, 5, 20.** 14 passes in the browser (no database element). Nothing is released or merged; the full checklist is NOT complete (findings 10 and 17 are only partly browser-checked).
+- Total: 4 + 10 + 14 + 3 + 1 + 4 + 2 = 38.
 
 ## Decisions needed (recommendation first)
 1. **Payment-before-reversal (invoices, dispatches).** Built: an invoice with payments cannot be reversed; reverse the payments first (blocker is named). *Recommended — keep.* Alternative: one atomic "reverse invoice and its payments".
@@ -157,3 +159,6 @@ Browser results so far (none of these marks a finding fixed yet):
 | 17 Cooker dashboard / AI | Partial: shows KHCO-ORD ZQA orders and an explicit "AI service temporarily unavailable" state; refresh/cross-portal comparison not yet done |
 | 12 optional invoice number | Partial: Cookers New Purchase Invoice labels "Supplier Invoice No." with no required marker; no bill submitted, so "optional" is not proven end-to-end. Still no exact failing screen — no code change |
 | All others | Untested in the browser |
+
+### Browser + database cross-check (11 Dec 2026)
+Codex's approved staging write tests (full table in `docs/QA-BROWSER-CHECKLIST.md`) were re-checked against the staging database read-only: production quantities match batches and ledger, reversal journal entries balance, deactivated materials were reactivated with stock intact. "Verified on staging" here means staging only; nothing is released, and the rest of the checklist (about 30 findings) is still untested in the browser.

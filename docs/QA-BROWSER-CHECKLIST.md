@@ -97,3 +97,25 @@ Run in this order: `python3 tests/staging/seed_zqa.py` (wipes `ZQA-SEED*` rows) 
 | 4 | Order `ZQA-SEED-F Production order` (60 pcs, costing done) | Log production: time the save; material 1 uses 2 kg/pc, material 2 uses 0.55 kg/pc (0.5 + 10% wastage); batches drain oldest first; log 400 pcs → clear shortage message, nothing changes |
 
 Record the result and time for each, plus any console errors.
+
+### Browser continuation — 11 Dec 2026 (read-only safeguards; superseded by write tests below)
+
+| Finding | Houseware | Cookers | Still open |
+|---|---|---|---|
+| 20, payable reversal | `ZQA-SEED-F-PB2-received-added-stock-p`: Reverse dialog requires a reason and warns that the 40 received units will not be removed. `PB1-received-no-stock-p` has no stock warning. `PB3-has-payment-p` has no Reverse button; `PB4-draft-p` shows Cancel. | `PB2-received-added-stock-c`: same required-reason dialog and 40-unit stock warning. | No reversal confirmed, no accounting/stock-after check, and remaining Cookers bill variants untested. |
+| 5, material deactivation | `ZQA-SEED-F-INBOM` is blocked and names `ZQA-SEED-F BOM product`; `ZQA-SEED-F-OPENPO` is blocked and names its open PO. | The same two blockers appear, naming `ZQA-SEED-F BOM product` and `ZQA-SEED-F-PO-OPEN-cooker`. | Stock warning, successful deactivation/reactivation, and worker-role restriction untested. |
+| 4, production save | Ready `ZQA-SEED-F Production product` order shows 0/60 pcs and opens a Log Production dialog. | Ready `ZQA-SEED-F Production product` appears in the production queue. | No save/timing, shortage, edit, or stock comparison yet. |
+
+These observations do not mark findings 4, 5, or 20 fixed. Confirmation of staging-only write tests was requested separately before altering fixture records.
+
+### Approved staging write tests — 11 Dec 2026
+
+The owner approved changes to `ZQA-SEED-F` fixtures in staging only. No production action was performed.
+
+| Finding | Houseware | Cookers | Remaining browser limits |
+|---|---|---|---|
+| 4, production | Logged 5 pcs; save-to-visible-result measured about 1.4 s. Order became 5/60; `PROD0` stock 200 → 190 kg and `PROD1` 200 → 197.25 kg. Attempting 400 pcs was refused with exact shortages (790 kg needed vs 190; 217.25 kg needed vs 197.25); output stayed 5/60. Editing the day's log to 4 pcs took about 1.6 s; output became 4/60 and stock returned to 192 and 197.8 kg. | Logged 5 pcs; order became 5/60 and stock became 190 and 197.25 kg. The first-save stopwatch included a separate tool round trip, so it is not a reliable speed measurement. Attempting 400 pcs gave the same exact shortage and left output at 5/60. Editing to 4 pcs took about 1.1 s; output became 4/60 and stock returned to 192 and 197.8 kg. | Cooker first-save timing not reliably measured; FIFO batch order and detailed ledger not checked in browser (covered by staging database suite). |
+| 5, deactivation | `FREE` deactivated with a reason, disappeared from active materials, appeared under Inactive materials with the reason, then reactivated with a reason. `STOCK` showed 40 kg/about ₹1,000 warning; deactivated and appeared under inactive with 40 kg still shown, then reactivated. Active BOM and open PO blockers already confirmed above. | `FREE` and `STOCK` each deactivated and reactivated with reasons. The inactive `STOCK` entry retained its 40 kg; the dialog warned of about ₹1,000 stock value. Active BOM and open PO blockers already confirmed above. | Worker-role restriction not checked in browser. |
+| 20, payable reversal | Reversed both `PB2-received-added-stock-p` and `PB1-received-no-stock-p` with reasons; each detail shows Cancelled and the reversal reason. PB2 showed the stock-unchanged banner, and linked `STOCK` remained 40 kg/₹1,000. PB2 was absent from Payables; Journal had an additional `purchase_invoice_reversal` entry for ₹1,180 alongside the original. Paid PB3 had no Reverse button; draft PB4 showed Cancel. | Reversed both `PB2-received-added-stock-c` and `PB1-received-no-stock-c` with reasons; each detail shows Cancelled and the reversal reason. PB2 showed the stock-unchanged banner, and linked `STOCK` remained 40 kg/₹1,000. PB2 was absent from Payables; Journal had an additional reversal entry. | PB1 disappearance from Payables was not separately rechecked; finance/worker permission checks, payment-reversal path, and journal net-zero math were not independently checked in browser (staging database suite covers the math and permissions). |
+
+This remains a partial QA run, not a full release sign-off or a replacement for the other findings in the checklist.
