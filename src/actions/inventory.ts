@@ -74,6 +74,27 @@ export const getCategories = unstable_cache(
   { tags: ["categories"], revalidate: 3600 }
 )
 
+export async function createCategory(name: string): Promise<{ error: string } | { data: { id: string; name: string } }> {
+  const auth = await requireAdmin()
+  if ("error" in auth) return { error: auth.error ?? "Not allowed" }
+  const clean = name.trim().replace(/\s+/g, " ")
+  if (!clean) return { error: "Enter a category name" }
+  if (clean.length > 60) return { error: "Category name is too long (60 characters max)" }
+
+  const admin = createAdminClient()
+  const { data: existing } = await admin.from("material_categories").select("id").ilike("name", clean.replace(/[%_]/g, "\\$&")).maybeSingle()
+  if (existing) return { error: `A category named "${clean}" already exists` }
+
+  const { data, error } = await admin.from("material_categories").insert({ name: clean }).select("id, name").single()
+  if (error || !data) return { error: "Could not add the category. Please try again." }
+
+  revalidateTag("categories", {})
+  revalidatePath("/inventory")
+  revalidatePath("/master-inventory")
+  await logAudit({ entityType: "material_category", entityId: data.id, action: "created", newValues: { name: clean } })
+  return { data }
+}
+
 // ==================== Materials ====================
 
 export const getMaterials = unstable_cache(

@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ProductSelect } from "@/components/orders/product-select"
 import { submitOnce } from "@/lib/request-id"
+import { AddCategoryInline } from "@/components/inventory/add-category-inline"
 
 interface Material {
   id: string; sku: string; name: string; unit: string; currentStock: number; cost: number
@@ -224,6 +225,7 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
                   <option value="">Category…</option>
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
+                {categories.length === 0 && <div className="sm:col-span-2"><AddCategoryInline onCreated={setNewCategory} /></div>}
                 <Input type="number" min={0} placeholder="Minimum stock" value={newMinStock} onChange={(e) => setNewMinStock(e.target.value)} />
                 <Input placeholder="Storage location" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
               </div>

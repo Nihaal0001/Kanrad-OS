@@ -11,6 +11,7 @@ import { numberOrNull } from "@/lib/utils"
 import { createMaterial, updateMaterial } from "@/actions/inventory"
 import type { MaterialWithCategory, MaterialCategory } from "@/lib/supabase/types"
 
+import { AddCategoryInline } from "@/components/inventory/add-category-inline"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -187,6 +188,7 @@ export function MaterialForm({ material, categories }: MaterialFormProps) {
                   ))}
                 </SelectContent>
               </Select>
+              {categories.length === 0 && <AddCategoryInline onCreated={(id) => form.setValue("category_id", id, { shouldValidate: true })} />}
             </div>
 
             {/* Unit */}

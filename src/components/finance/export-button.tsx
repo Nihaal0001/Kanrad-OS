@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Download } from "lucide-react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -34,6 +35,8 @@ export function ExportButton({ data, columns, filename }: ExportButtonProps) {
       } else {
         await downloadExcel(data, columns, `${filename}.xlsx`)
       }
+    } catch (err) {
+      toast.error(err instanceof Error ? `Export failed: ${err.message}` : "Export failed")
     } finally {
       setLoading(false)
     }
@@ -42,7 +45,8 @@ export function ExportButton({ data, columns, filename }: ExportButtonProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" disabled={loading || data.length === 0}>
+        <Button variant="outline" size="sm" disabled={loading || data.length === 0}
+          title={data.length === 0 ? "Nothing to export for the current filters" : undefined}>
           <Download className="h-4 w-4" />
           {loading ? "Exporting…" : "Export"}
         </Button>
