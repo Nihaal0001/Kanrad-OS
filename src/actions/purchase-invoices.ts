@@ -345,13 +345,48 @@ export async function updatePurchaseInvoiceStatus(id: string, status: string) {
     .update({ status, updated_at: new Date().toISOString() })
     .eq("id", id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: friendlyBillError(error) }
 
   revalidateTag("finance", {})
   revalidatePath("/finance/purchases")
   revalidatePath(`/finance/purchases/${id}`)
   await logAudit({ entityType: "purchase_invoice", entityId: id, action: "status_changed", newValues: { status } })
   return { success: true }
+}
+
+/** The database raises plain-language messages (P0001) for business-rule refusals; pass those through. */
+function friendlyBillError(error: { code?: string; message: string }) {
+  return error.code === "P0001" ? error.message : "Could not update the purchase bill. Please try again."
+}
+
+export async function canReversePayable(): Promise<boolean> {
+  const supabase = await createClient()
+  const { data } = await supabase.rpc("can_reverse_payable")
+  return data === true
+}
+
+/** How much stock the bill's purchase order received. Reversing the bill never changes this stock. */
+export async function getPurchaseBillStockInfo(id: string): Promise<{ receiptCount: number; receivedQuantity: number }> {
+  const supabase = await createClient()
+  const { data } = await supabase.rpc("purchase_bill_stock_info", { p_bill_id: id })
+  const info = (data ?? {}) as { receipt_count?: number; received_quantity?: number }
+  return { receiptCount: Number(info.receipt_count ?? 0), receivedQuantity: Number(info.received_quantity ?? 0) }
+}
+
+/** Option 1: accounting-only reversal. Stock is left exactly as it is. */
+export async function reversePurchaseInvoice(id: string, reason: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
+
+  const { data, error } = await supabase.rpc("reverse_purchase_invoice", { p_bill_id: id, p_reason: reason })
+  if (error) return { error: friendlyBillError(error) }
+
+  revalidateTag("purchase_invoices", {})
+  revalidateTag("finance", {})
+  for (const path of ["/finance/purchases", `/finance/purchases/${id}`, "/finance/payables", "/finance/journal", "/finance/ledger", "/finance/trial-balance", "/finance/reports", "/finance/cash-flow", "/finance", "/"]) revalidatePath(path)
+  await logAudit({ entityType: "purchase_invoice", entityId: id, action: "reversed", newValues: { reason, stock_unchanged: true } })
+  return { success: true as const, invoiceNumber: (data as { invoice_number?: string } | null)?.invoice_number }
 }
 
 export async function deletePurchaseInvoice(id: string) {

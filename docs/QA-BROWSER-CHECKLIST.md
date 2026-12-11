@@ -57,3 +57,9 @@ Run `python3 tests/staging/seed_zqa.py` first (re-seeds `ZQA-SEED` rows in both 
 ## 3. Results table (copy per portal)
 | # | Houseware | Cookers | Evidence (screenshot name / HAR line) | Notes |
 |---|---|---|---|---|
+
+
+## Added after the approved decisions (run on both portals)
+- **20 Reverse purchase bill** (Finance → Purchases → a received bill): "Reverse bill" visible to admin only; dialog needs a 5+ character reason; if the bill's PO received stock an amber warning says the stock is NOT removed; bill with payments → no button / refused; after reversal the page shows the banner, bill leaves Payables, Journal shows an extra reversal entry, Inventory quantities unchanged; draft bills still show Cancel.
+- **5 Deactivate material** (Inventory and Item Master): dialog loads checks; open PO → red block naming the PO; active BOM → red block listing products; stock on hand → amber warning with quantity/value; reason required; Item Master → "Inactive materials" → Reactivate with reason; worker role cannot deactivate.
+- **4 Production save**: log production for an order with a BOM; note seconds to "saved"; compare Inventory quantities before/after (consumed = pieces × per-piece incl. wastage); edit the day's log down → material returns; over-stock → clear shortage message and nothing changes.

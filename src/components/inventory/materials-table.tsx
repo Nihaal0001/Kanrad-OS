@@ -1,20 +1,19 @@
 "use client"
 
-import { useState, useMemo, useCallback } from "react"
+import { DeactivateMaterialDialog } from "@/components/inventory/deactivate-material-dialog"
+import { useState, useMemo } from "react"
 import Link from "@/components/portal/link"
 import { useRouter } from "@/lib/portal/navigation"
 import { MoreHorizontal, Search, Eye, Pencil, Trash2, AlertTriangle, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react"
 
 import type { MaterialWithCategory } from "@/lib/supabase/types"
-import { cn, friendlyError, formatCurrency } from "@/lib/utils"
+import { cn, formatCurrency } from "@/lib/utils"
 import { stockValue } from "@/lib/costing"
 import { calculateCircleWeight, kgToPieces } from "@/lib/circle-calc"
 import { circleWeightFor, isCircleMaterial } from "@/lib/costing"
-import { deleteMaterial } from "@/actions/inventory"
-import { toast } from "sonner"
+
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import {
   Table,
   TableBody,
@@ -44,8 +43,8 @@ export function MaterialsTable({ materials, categories, initialShowLowStock = fa
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [showLowStock, setShowLowStock] = useState(initialShowLowStock)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const materialName = (id: string) => materials.find((m) => m.id === id)?.name ?? "this material"
   const [sortCol, setSortCol] = useState<"sku" | "name">("sku")
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
 
@@ -97,23 +96,6 @@ export function MaterialsTable({ materials, categories, initialShowLowStock = fa
     [materials]
   )
 
-  const handleDelete = useCallback(
-    async (id: string) => {
-      setDeletingId(id)
-      const result = await deleteMaterial(id)
-      setDeletingId(null)
-      setConfirmId(null)
-
-      if ("error" in result && result.error) {
-        toast.error(friendlyError(result.error))
-        return
-      }
-
-      toast.success("Material deactivated")
-      router.refresh()
-    },
-    [router]
-  )
 
   return (
     <div className="space-y-4">
@@ -314,7 +296,6 @@ export function MaterialsTable({ materials, categories, initialShowLowStock = fa
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          disabled={deletingId === material.id}
                         >
                           <MoreHorizontal className="h-4 w-4" />
                           <span className="sr-only">Actions</span>
@@ -337,7 +318,6 @@ export function MaterialsTable({ materials, categories, initialShowLowStock = fa
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
                           onClick={() => setConfirmId(material.id)}
-                          disabled={deletingId === material.id}
                         >
                           <Trash2 className="h-4 w-4" />
                           Deactivate
@@ -364,14 +344,10 @@ export function MaterialsTable({ materials, categories, initialShowLowStock = fa
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirmId !== null}
-        onOpenChange={(open) => { if (!open) setConfirmId(null) }}
-        title="Deactivate Material"
-        description="This material will be hidden from active lists but not permanently deleted. Continue?"
-        confirmLabel="Deactivate"
-        onConfirm={() => confirmId && handleDelete(confirmId)}
-        loading={deletingId !== null}
+      <DeactivateMaterialDialog
+        material={confirmId ? { id: confirmId, name: materialName(confirmId) } : null}
+        onClose={() => setConfirmId(null)}
+        onDone={() => { setConfirmId(null); router.refresh() }}
       />
     </div>
   )

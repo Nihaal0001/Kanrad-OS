@@ -484,25 +484,72 @@ export async function applyCirclePricing(aluPricePerKg: number) {
   return { success: true, updated: updates.length, skipped }
 }
 
-export async function deleteMaterial(id: string) {
-  const supabase = await createClient()
+export interface MaterialDeactivationCheck {
+  openPos: string[]
+  activeBoms: string[]
+  stockOnHand: number
+  stockValue: number
+}
 
+/** What would stop (open POs, active BOMs) or deserve a warning (stock on hand) before deactivating a material. */
+export async function getMaterialDeactivationCheck(id: string): Promise<{ data?: MaterialDeactivationCheck; error?: string }> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("material_deactivation_check", { p_material_id: id })
+  if (error || !data) return { error: "Could not check this material. Please try again." }
+  const c = data as { open_pos?: string[]; active_boms?: string[]; stock_on_hand?: number; stock_value?: number }
+  return { data: { openPos: c.open_pos ?? [], activeBoms: c.active_boms ?? [], stockOnHand: Number(c.stock_on_hand ?? 0), stockValue: Number(c.stock_value ?? 0) } }
+}
+
+export async function canManageMaterials(): Promise<boolean> {
+  const supabase = await createClient()
+  const { data } = await supabase.rpc("can_manage_materials")
+  return data === true
+}
+
+function friendlyMaterialError(error: { code?: string; message: string }) {
+  return error.code === "P0001" ? error.message : "Could not update the material. Please try again."
+}
+
+/** Deactivate (never deletes). The database refuses while open POs or active BOMs use the material. */
+export async function deactivateMaterial(id: string, reason: string) {
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  const { error } = await supabase
-    .from("materials")
-    .update({ is_active: false })
-    .eq("id", id)
-
-  if (error) return { error: error.message }
+  const { error } = await supabase.rpc("deactivate_material", { p_material_id: id, p_reason: reason })
+  if (error) return { error: friendlyMaterialError(error) }
 
   revalidateTag("materials", {})
   revalidatePath("/inventory")
+  revalidatePath("/master-inventory")
+  await logAudit({ entityType: "material", entityId: id, action: "deleted", newValues: { deactivated: true, reason } })
+  return { success: true as const }
+}
 
-  await logAudit({ entityType: "material", entityId: id, action: "deleted" })
+export async function reactivateMaterial(id: string, reason: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
 
-  return { success: true }
+  const { error } = await supabase.rpc("reactivate_material", { p_material_id: id, p_reason: reason })
+  if (error) return { error: friendlyMaterialError(error) }
+
+  revalidateTag("materials", {})
+  revalidatePath("/inventory")
+  revalidatePath("/master-inventory")
+  await logAudit({ entityType: "material", entityId: id, action: "updated", newValues: { reactivated: true, reason } })
+  return { success: true as const }
+}
+
+export async function getInactiveMaterials() {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("materials")
+    .select("id, sku, name, current_stock, deactivated_at, deactivation_reason")
+    .eq("is_active", false)
+    .order("sku", { ascending: true })
+  if (error) throw new Error(error.message)
+  return data ?? []
 }
 
 // ==================== Stock Transactions ====================

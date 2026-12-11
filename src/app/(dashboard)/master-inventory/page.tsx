@@ -1,15 +1,17 @@
 import { Package } from "lucide-react"
 
-import { getMaterials, getCategories } from "@/actions/inventory"
+import { getMaterials, getCategories, getInactiveMaterials } from "@/actions/inventory"
 import { PageHeader } from "@/components/shared/page-header"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ItemMasterTable } from "@/components/inventory/item-master-table"
+import { InactiveMaterialsPanel } from "@/components/inventory/inactive-materials-panel"
 import { AddMaterialSheet } from "@/components/inventory/add-material-sheet"
 
 export default async function ItemMasterPage() {
-  const [materials, categories] = await Promise.all([
+  const [materials, categories, inactive] = await Promise.all([
     getMaterials(),
     getCategories(),
+    getInactiveMaterials(),
   ])
 
   return (
@@ -30,6 +32,8 @@ export default async function ItemMasterPage() {
       ) : (
         <ItemMasterTable materials={materials} categories={categories} />
       )}
+
+      <InactiveMaterialsPanel rows={inactive} />
     </>
   )
 }

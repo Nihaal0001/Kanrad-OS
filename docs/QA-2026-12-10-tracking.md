@@ -20,7 +20,10 @@ below is at most **"verified on staging (database/server)"** and still needs the
 | 00098 | `request_dedupe`: `status` (in_progress / completed / failed), stored result, record type + id. |
 | 00099 | Dispatch reversal: `dispatch_reversals`, `reverse_order_dispatch()`, `can_reverse_dispatch()`, history guards, `reverse_dispatch` permission. |
 | 00100 | `reverse_dispatch()` for a single dispatch row (stock dispatched without an order). |
-| 00103 | `create_invoice_atomic()` / `create_payment_atomic()`: invoice+items / payment + idempotency claim + stored result in ONE transaction (no crash window); invoice row locked so racing payments cannot overpay. (00102 is intentionally unused: the payable-reversal draft awaits your approval.) |
+| 00103 | `create_invoice_atomic()` / `create_payment_atomic()`: invoice+items / payment + idempotency claim + stored result in ONE transaction (no crash window); invoice row locked so racing payments cannot overpay. |
+| 00102 | Payable (purchase bill) reversal, **Option 1 (accounting only, approved)**: `reverse_purchase_invoice()` (reason, permission `reverse_payable`, admin by default, payments first, journal mirror entry, immutable afterwards), `can_reverse_payable()`, `purchase_bill_stock_info()` for the UI warning. Physical stock is never touched; Option 2 (reverse bill-created stock) deferred — FIFO/costing rules not settled. |
+| 00104 | Material deactivation rules (finding 5, approved rule): blocked by open POs **and by active BOMs** (names them), stock-on-hand warning, `deactivate_material()` / `reactivate_material()` (reason, `inventory` permission or admin, who/when/why stored), enforced by a trigger so no path bypasses it. |
+| 00105 | `log_production_atomic()` (finding 4): the whole daily-production write in one transaction. Staging only; equivalence-tested against the previous logic. |
 | 00101 | Idempotent catch-up: Cooker purchase-order approval columns that production has but a rebuilt database lacked (it made every Cooker order page fail with "column approval_status does not exist" on staging). No-op on production. |
 
 ## Test evidence (all on staging, both portals unless stated)
@@ -31,6 +34,10 @@ below is at most **"verified on staging (database/server)"** and still needs the
 | `tests/staging/post_migration_checks.py` (RLS on every table, SECURITY DEFINER search_path, anon/PUBLIC cannot execute new functions, cooker membership policy on every table) | 17 of 17 after 00100 |
 | `tests/staging/invoice_reversal.py` | 43 of 43 |
 | `tests/staging/dispatch_reversal.py` | 65 of 65 |
+| `tests/staging/payable_reversal.py` | 46 of 46 |
+| `tests/staging/material_deactivation.py` | 34 of 34 |
+| `tests/staging/production_atomic.py` (new function vs the previous logic: stock, FIFO batches, ledger, order status, warehouse; shortage, costing gate, parallel race, double submit, anon, cross-portal) | 49 of 49 |
+| `npm run build` with staging env | PASS |
 | `tests/e2e/duplicate-submit.sh` (real server action, incl. crash/stale-claim recovery) | PASS |
 | `tests/e2e/dashboard-isolation.sh` | PASS |
 | Browser checklist | **NOT RUN** |
@@ -45,8 +52,8 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 1 | Duplicate record after Save | Staging-verified (server) | Per-submission request IDs; `request_dedupe` now records in_progress/completed/failed + created record. Completed retry returns the same record; in-progress retry says "still being saved"; failed retry runs again; stale claim recoverable; two intentional identical entries both saved; same ID in two portals → one each | Browser double-click check; pending-state buttons |
 | 2 | Add Stock no confirmation | Needs browser | Source already has a "Add this stock?" confirmation dialog and a success toast; not reproduced from code | Browser; exact screen if it still fails |
 | 3 | Item Master stale | Code only | Every material mutation revalidates the `materials` tag; user create/role/delete did not refresh worker caches (fixed). Item Master table keeps no copy of its rows | Browser reproduction on staging |
-| 4 | Production slow / no progress | Open — analysed | `logDailyProduction` makes ~20 sequential round trips; dialog already shows "Saving…". Fix = single DB function (proposal C) | Browser timing + your go-ahead |
-| 5 | Referenced material deactivation | Open — awaiting your approval | Proposed rule table in `docs/QA-PROPOSALS-for-approval.md` (B); behaviour unchanged | Your decision |
+| 4 | Production slow / no progress | **Built on staging (00105) — database-verified, browser timing pending** | Measured on staging from this machine (~128 ms/round trip): previous logic 20 round trips, median 1.3–1.9 s (3 materials), 1.6 s (12 materials); new single transaction 0.43 s / 0.45 s. The reported 15–20 s was NOT reproduced here — it likely comes from Vercel→Supabase region distance multiplying round trips, which the fix removes; real Preview timing still needed. Now all-or-nothing (before, a mid-way failure left the log saved and stock half-updated). Costing unchanged. | Browser: time a save on the Preview; compare Inventory quantities |
+| 5 | Referenced material deactivation | **Built on staging (00104) — database-verified 34/34, browser check pending** | Rule you approved: open PO blocks, active BOM blocks (products listed), stock-on-hand warning, reason + permission + audit, Reactivate under Item Master → Inactive materials | Browser: deactivate dialog shows blockers/warning; reactivation |
 | 6 | Dispatched orders cannot be cancelled | Staging-verified (DB) | `reverse_order_dispatch` + order-page "Reverse dispatch" dialog (reason required, permission-checked). After reversal the order returns to Completed so Cancel works | Browser |
 | 7 | Customer delete silent | Verified earlier on production ZQA fixtures; not re-run on staging | | Re-run on staging |
 | 8 | Date shift 00:00–05:30 IST | Unit-verified | IST helpers; unit tests across zones | Browser midnight check |
@@ -61,7 +68,7 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 17 | Cooker dashboard shows Houseware numbers | Staging-verified | Dashboard isolation e2e PASS; per-portal AI caches unit-tested | Browser; Gemini not called (credits deferred) |
 | 18 | Market Intel aluminium "depleted" | Not reproduced | The word does not exist anywhere in the source | Screenshot of the screen |
 | 19 | Supplier deletable with open payable | Block verified earlier on production ZQA fixtures | | Re-run on staging |
-| 20 | Wrong payable cannot be reversed | **Open — awaiting your approval** | Exact accounting/stock effects proposed in `docs/QA-PROPOSALS-for-approval.md` (A). Nothing built or applied | Your decision |
+| 20 | Wrong payable cannot be reversed | **Built on staging (00102, Option 1) — database-verified 46/46, browser check pending** | Reverses the accounting entry, reason required, blocked while payments exist, stock untouched; amber warning in the dialog when the bill's PO received stock; Cancel button now only for drafts | Browser: Reverse bill dialog both portals |
 | 21 | Attendance stale | Code only | Attendance rows are not cached; worker cache now refreshes on user changes | Browser |
 | 22 | Worker list stale | Code only | Same | Browser |
 | 23–26 | Add User, PO creation, leave requests | Verified earlier on production ZQA fixtures | PO creation e2e re-ran on staging in both portals (inside duplicate-submit) | Re-run Add User/leave on staging |
@@ -82,7 +89,7 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 - Staging-verified (database/server workflow): 1, 6, 10 (rounding), 17 → **4**
 - Verified earlier (production ZQA fixtures or unit tests); staging re-run still to do: 7, 8, 9, 16, 19, 23, 24, 25, 26, 35 → **10**
 - Code only, needs browser: 2, 3, 11, 13, 14, 15, 21, 22, 28, 29, 32, 36, 38 → **13**
-- Open (not built, or needs a decision): 4, 5, 20, 31, 34 → **5**
+- Built on staging, database-verified, browser pending: 4, 5, 20 (plus 31, 34 code-only above) → **5**
 - Not reproduced from source: 12, 18, 27, 33 → **4**
 - Deferred / owner action: 30, 37 → **2**
 - **Fixed per the browser + database rule: 0** until the browser checklist runs.
@@ -91,10 +98,10 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 1. **Payment-before-reversal (invoices, dispatches).** Built: an invoice with payments cannot be reversed; reverse the payments first (blocker is named). *Recommended — keep.* Alternative: one atomic "reverse invoice and its payments".
 2. **Who may reverse.** Built: administrators, plus any role granted `reverse_invoice` / `reverse_dispatch` in the role matrix (admin-only by default). *Recommended — grant to Finance roles only after review.*
 3. **Dispatch with a shipment or invoice.** Built: blocked until the invoice is reversed / the shipment removed. *Recommended — keep.*
-4. **Material deactivation (5).** Recommended: allow deactivation but warn with stock on hand, open POs and BOMs listed; block only when open POs exist.
+4. **Material deactivation (5).** DECIDED and built: block on open POs and active BOMs, warn on stock.
 5. **GST pricing (10).** Built per your earlier decision: item prices are before GST, default 18%, 0% = exempt, rate snapshot on the invoice. Confirm that is how prices are quoted to customers.
-6. **Payables reversal (20).** Recommended: mirror the invoice design (`reverse_purchase_invoice`, reason, audit, payments first).
-7. **Production release.** 00095–00100 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
+6. **Payables reversal (20).** DECIDED Option 1 and built. Option 2 (reverse bill-created stock) deferred.
+7. **Production release.** 00095–00105 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
 
 ## Upgrade from the 00094 database (done on staging)
 `scripts/staging/upgrade_from_00094.py --yes` wipes STAGING (never production), rebuilds it to the production level (00001–00094 + PO approval), loads legacy-shaped data (invoices, a payment, an old-format `request_dedupe` row, profiles), applies 00095→00103 and compares: invoice, payment, dedupe and profile counts and amounts identical before/after; the legacy dedupe row became `completed`. After the upgrade: post-migration checks 17/17, `tests/db` 13/13, invoice reversal 43/43, dispatch reversal 65/65, atomic creates 36/36.
@@ -127,3 +134,7 @@ Tables and columns now match production exactly except what this branch adds. 32
 
 ## QA test remnants (ZQA)
 Staging: workflow tests create and delete their own `ZQA…` rows; three staging-only logins exist (`zqa.admin@`, `zqa.finance@` (an inventory-manager role), `zqa.worker@` at `example.invalid`) — created without invitation email. Production: QA login `zzqa.test@example.com` still exists in Auth and was **not** touched; a reviewed dry-run + cleanup script is still to be written.
+
+
+## Browser checklist — status
+NOT RUN by me: this session has no browser tool and the Preview is behind Vercel SSO. `docs/QA-BROWSER-CHECKLIST.md` is ready (isolation gate first: `/api/health/config` must show staging ref, `vercelEnv: preview`, `externalServices: blocked`, and Network requests only to the staging host; stop before any write if either fails). Steps for findings 4, 5 and 20 reflect the approved designs. No finding is counted fixed until it is run.
