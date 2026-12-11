@@ -25,7 +25,7 @@ browser session verified findings 4, 5, 14 and 20 as described below; the full b
 | 00106 | Serialises PO / order / shipment / credit-note number generation with an advisory lock. **New bug found by the e2e rerun:** these numbers were `COUNT(*)+1`, so simultaneous creates collided on the unique number and one failed (10 simultaneous inserts: only 4–7 succeeded). Pre-existing; not introduced by this branch. After the fix 10 of 10 succeed in both portals. Invoice numbers were not affected. |
 | 00105 | `log_production_atomic()` (finding 4): the whole daily-production write in one transaction. Staging only; equivalence-tested against the previous logic. |
 | 00101 | Idempotent catch-up: Cooker purchase-order approval columns that production has but a rebuilt database lacked (it made every Cooker order page fail with "column approval_status does not exist" on staging). No-op on production. |
-| 00107 | Pins `public.handle_new_auth_user()` to the `pg_catalog` search path. Drafted locally; **not yet applied to staging or production** because this session cannot access the saved Supabase CLI credential. |
+| 00107 | Pins `public.handle_new_auth_user()` to the `pg_catalog` search path. **Applied to staging and verified (18/18 security checks); not applied to production.** |
 
 ## Test evidence (all on staging, both portals unless stated)
 | Suite | Result |
@@ -33,6 +33,7 @@ browser session verified findings 4, 5, 14 and 20 as described below; the full b
 | typecheck / lint / unit | 0 errors / 0 errors (78 pre-existing warnings) / 79 of 79 |
 | `tests/db` (Cooker RLS, portal isolation) | 13 of 13 |
 | `tests/staging/post_migration_checks.py` (RLS on every table, SECURITY DEFINER search_path, anon/PUBLIC cannot execute new functions, cooker membership policy on every table) | 17 of 17 after 00100 |
+| `tests/staging/post_migration_checks.py` after 00107 (includes the auth signup trigger search path) | 18 of 18 |
 | `tests/staging/invoice_reversal.py` | 43 of 43 |
 | `tests/staging/dispatch_reversal.py` | 65 of 65 |
 | `tests/staging/payable_reversal.py` | 46 of 46 |
@@ -47,7 +48,7 @@ browser session verified findings 4, 5, 14 and 20 as described below; the full b
 | `tests/e2e/dashboard-isolation.sh` | PASS |
 | Browser checklist | **NOT RUN** |
 
-`post_migration_checks.py` note: `public.handle_new_auth_user` is a pre-existing SECURITY DEFINER function without a pinned search_path (not added by this branch) — recommend fixing in a separate reviewed migration.
+`public.handle_new_auth_user` was the remaining SECURITY DEFINER function without a pinned search path. Migration 00107 fixed it on staging; the post-migration scan now reports none.
 
 ## Status by finding
 Legend: **Staging-verified** = database/server behaviour proven by the tests above; **Code only** = changed + typechecked/unit-tested, no workflow evidence yet; **Needs browser** = cannot be judged without a browser.
@@ -108,7 +109,7 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 4. **Material deactivation (5).** DECIDED and built: block on open POs and active BOMs, warn on stock.
 5. **GST pricing (10).** Built per your earlier decision: item prices are before GST, default 18%, 0% = exempt, rate snapshot on the invoice. Confirm that is how prices are quoted to customers.
 6. **Payables reversal (20).** DECIDED Option 1 and built. Option 2 (reverse bill-created stock) deferred.
-7. **Production release.** 00095–00107 must be applied to production in order, after approval and staging verification of 00107, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
+7. **Production release.** 00095–00107 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes. Migration 00107 has passed staging verification.
 
 ## Upgrade from the 00094 database (done on staging)
 `scripts/staging/upgrade_from_00094.py --yes` wipes STAGING (never production), rebuilds it to the production level (00001–00094 + PO approval), loads legacy-shaped data (invoices, a payment, an old-format `request_dedupe` row, profiles), applies 00095→00103 and compares: invoice, payment, dedupe and profile counts and amounts identical before/after; the legacy dedupe row became `completed`. After the upgrade: post-migration checks 17/17, `tests/db` 13/13, invoice reversal 43/43, dispatch reversal 65/65, atomic creates 36/36.
