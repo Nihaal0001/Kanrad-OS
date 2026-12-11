@@ -98,6 +98,8 @@ export function PermissionsMatrix({ initialPermissions }: PermissionsMatrixProps
                         onClick={() => handleToggle(role, perm)}
                         disabled={isPending || locked}
                         title={locked ? "Cannot be removed" : enabled ? "Click to revoke" : "Click to grant"}
+                        aria-label={`${MODULE_LABELS[perm]} for ${ROLE_LABELS[role as UserRole]}: ${enabled ? "granted" : "not granted"}${locked ? " (locked)" : ""}`}
+                        aria-pressed={enabled}
                         className={cn(
                           "inline-flex h-7 w-7 items-center justify-center rounded-md border text-xs font-semibold transition-all mx-auto",
                           locked && "cursor-not-allowed",

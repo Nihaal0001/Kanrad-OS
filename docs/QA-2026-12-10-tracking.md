@@ -1,64 +1,114 @@
-# QA report 10 Dec 2026 — fix tracking
+# QA report 10 Dec 2026 — fix tracking (updated 11 Dec 2026, branch `qa/2026-12-10-batch-3`)
 
-Baseline (HEAD 752635b, migration 00092): typecheck 0 errors, eslint 0 errors / 76 warnings, unit 47/47, database 13/13, build OK.
-No disposable database exists (Docker is not installed and there is a single Supabase project), so migrations here are
-self-testing (each runs a rolled-back test inside the migration) and were applied once to the live Kanrad ERP project.
+**Nothing here is marked "fixed".** The rule for this report is: fixed = browser behaviour AND database behaviour verified.
+No browser session has been run yet (the staging Preview is behind Vercel sign-in and I cannot drive a browser), so every row
+below is at most **"verified on staging (database/server)"** and still needs the browser checklist.
 
-## Summary (Batch 3 draft — GST, financial reversal and dispatch reversal are NOT done: they need schema changes that must be reviewed on a staging database first)
+## Environments
+- Production Supabase `bdskmkfubdmmzvntzzgu` (Kanrad ERP) — untouched since migration 00094. **No migration from this branch has been applied to it.**
+- QA Supabase `ntdalkznmbslsckaqzvr` (Kanrad ERP Staging) — exists (the earlier "no staging" statement is obsolete). Complete history 00001–00100 applied from an empty database.
+- Local runs against staging only: `.env.staging` (gitignored). E2E scripts refuse the production ref.
+- Vercel Preview → staging, Production → production (set by the owner). Code now fails closed: `EXPECTED_SUPABASE_PROJECT_REF` (set per Vercel scope) makes any other project throw; `/api/health/config` reports the project ref, Vercel env and whether external services are blocked.
+- Preview-safe third parties: `EXTERNAL_SERVICES` gate (`src/lib/external-services.ts`). On a Vercel **Preview** deployment Resend, Gemini, Sarvam and the metals API are not called (no keys are read) unless `EXTERNAL_SERVICES=on` is set for that scope. Production is unchanged.
 
-| Group | Count | Findings |
+## Migrations drafted on this branch (STAGING ONLY — not applied to production)
+| # | Purpose |
+|---|---|
+| 00095 | Idempotent catch-up for objects production has but the repo history never created (`stock_batches`, `material_price_history`, RLS on `public.market_news`). No-op on production. |
+| 00096 | Invoice reversal: `reversed_at/by/reason`, `reverse_invoice()`, `can_reverse_invoice()`, immutability trigger, journal mirror entry, `reverse_invoice` permission. |
+| 00097 | Allow the `reversed` audit action. |
+| 00098 | `request_dedupe`: `status` (in_progress / completed / failed), stored result, record type + id. |
+| 00099 | Dispatch reversal: `dispatch_reversals`, `reverse_order_dispatch()`, `can_reverse_dispatch()`, history guards, `reverse_dispatch` permission. |
+| 00100 | `reverse_dispatch()` for a single dispatch row (stock dispatched without an order). |
+
+## Test evidence (all on staging, both portals unless stated)
+| Suite | Result |
+|---|---|
+| typecheck / lint / unit | 0 errors / 0 errors (78 pre-existing warnings) / 79 of 79 |
+| `tests/db` (Cooker RLS, portal isolation) | 13 of 13 |
+| `tests/staging/post_migration_checks.py` (RLS on every table, SECURITY DEFINER search_path, anon/PUBLIC cannot execute new functions, cooker membership policy on every table) | 17 of 17 after 00100 |
+| `tests/staging/invoice_reversal.py` | 43 of 43 |
+| `tests/staging/dispatch_reversal.py` | 65 of 65 |
+| `tests/e2e/duplicate-submit.sh` (real server action, incl. crash/stale-claim recovery) | PASS |
+| `tests/e2e/dashboard-isolation.sh` | PASS |
+| Browser checklist | **NOT RUN** |
+
+`post_migration_checks.py` note: `public.handle_new_auth_user` is a pre-existing SECURITY DEFINER function without a pinned search_path (not added by this branch) — recommend fixing in a separate reviewed migration.
+
+## Status by finding
+Legend: **Staging-verified** = database/server behaviour proven by the tests above; **Code only** = changed + typechecked/unit-tested, no workflow evidence yet; **Needs browser** = cannot be judged without a browser.
+
+| # | Finding | Status | What was done / evidence | Still needed |
+|---|---|---|---|---|
+| 1 | Duplicate record after Save | Staging-verified (server) | Per-submission request IDs; `request_dedupe` now records in_progress/completed/failed + created record. Completed retry returns the same record; in-progress retry says "still being saved"; failed retry runs again; stale claim recoverable; two intentional identical entries both saved; same ID in two portals → one each | Browser double-click check; pending-state buttons |
+| 2 | Add Stock no confirmation | Needs browser | Source already has a "Add this stock?" confirmation dialog and a success toast; not reproduced from code | Browser; exact screen if it still fails |
+| 3 | Item Master stale | Code only | Every material mutation revalidates the `materials` tag; user create/role/delete did not refresh worker caches (fixed). Item Master table keeps no copy of its rows | Browser reproduction on staging |
+| 4 | Production slow / no progress | Open | Not investigated | Profile on staging; decision on progress UI |
+| 5 | Referenced material deactivation | Open — decision | Delete is already a soft deactivate (`is_active=false`); there is no guard when stock, open POs or BOMs reference it | Decision (below) |
+| 6 | Dispatched orders cannot be cancelled | Staging-verified (DB) | `reverse_order_dispatch` + order-page "Reverse dispatch" dialog (reason required, permission-checked). After reversal the order returns to Completed so Cancel works | Browser |
+| 7 | Customer delete silent | Verified earlier on production ZQA fixtures; not re-run on staging | | Re-run on staging |
+| 8 | Date shift 00:00–05:30 IST | Unit-verified | IST helpers; unit tests across zones | Browser midnight check |
+| 9 | Money precision | Unit-verified | `formatCurrency` shows paise | Browser |
+| 10 | Invoice adds 18% GST silently | Staging-verified (DB rounding) / Code | GST is now a visible field on both order forms (18/12/5/28/0 exempt) with an explanation; edited orders keep their saved rate. Invoices already snapshot `tax_rate` and compute tax/total with exact decimal rounding (checked: 0.25@18%=0.05, 425.30@5%=21.27, 0% exempt). **No GST migration is needed.** | Decision on rate/exclusive pricing (below); browser |
+| 11 | Cooker category dropdown empty | Code only | Empty dropdown now shows an inline "Add category" (`createCategory`, admin-only, duplicate-safe) in 3 forms | Browser |
+| 12 | Optional invoice number required | Not reproduced | Unchanged | Exact failing screen |
+| 13 | Missing costing blocks production silently | Code only | "Confirm Order" is now visible but disabled with the reason, instead of disappearing | Browser |
+| 14 | Invalid supplier email silent | Needs browser | `noValidate` + visible message | Browser |
+| 15 | Icon-only buttons unnamed | Code + unit test | Audit found 9 unnamed icon buttons (month nav ×2, task menu, PO menu, payment menu, date clear ×2, chat stop/mic, customers actions); all named; `tests/a11y-icon-buttons.test.ts` fails on any new unnamed icon button | Screen-reader/keyboard check |
+| 16 | "1 item, 0 units" | Unit-verified | `pluralize` | Browser |
+| 17 | Cooker dashboard shows Houseware numbers | Staging-verified | Dashboard isolation e2e PASS; per-portal AI caches unit-tested | Browser; Gemini not called (credits deferred) |
+| 18 | Market Intel aluminium "depleted" | Not reproduced | The word does not exist anywhere in the source | Screenshot of the screen |
+| 19 | Supplier deletable with open payable | Block verified earlier on production ZQA fixtures | | Re-run on staging |
+| 20 | Wrong payable cannot be reversed | **Open** | Invoice reversal (receivables) is built; the payables mirror is not | Decision + build (below) |
+| 21 | Attendance stale | Code only | Attendance rows are not cached; worker cache now refreshes on user changes | Browser |
+| 22 | Worker list stale | Code only | Same | Browser |
+| 23–26 | Add User, PO creation, leave requests | Verified earlier on production ZQA fixtures | PO creation e2e re-ran on staging in both portals (inside duplicate-submit) | Re-run Add User/leave on staging |
+| 27 | Return "Loss" | Not reproduced (hardened) | | — |
+| 28 | Share Portal does nothing | Code only | Native share on phones, clipboard otherwise, always a toast, and a copy-by-hand prompt if the clipboard is blocked | Browser |
+| 29 | Export buttons do nothing | Code + unit test | Downloads now attach the link to the page and delay revoking the file URL (Safari/Firefox dropped them); proper CSV quoting (quotes were backslash-escaped, so Excel broke); formula-injection guard; success/failure toasts | Browser (Chrome, Safari, mobile) |
+| 30 | Order from Photo model | Deferred by owner | Not touched; no credits spent | |
+| 31 | Inconsistent dropdowns | Open | Mix of native `<select>` and Radix Select across forms | Decision on standard |
+| 32 | Cooker customers Actions column | Code only | View/Edit actions column (both portals share the page) | Browser |
+| 33 | Role matrix not editable | Not reproduced | The matrix is editable (click a cell, admin only). Cells had no accessible names — labelled, `aria-pressed` added; `reverse_invoice` / `reverse_dispatch` rows added so administrators can grant them | Browser |
+| 34 | Payroll without confirmation | Partly | Eligibility fixed earlier; month/year preview + confirm screen **not built** | Build |
+| 35 | Payroll Role shows permissions | Verified earlier | | — |
+| 36 | GSTIN/address | Code only | Organisation settings now validate GSTIN/PIN/email/phone with plain messages and are admin-only (any signed-in user could previously overwrite them). The values themselves are owner configuration | Owner to enter GSTIN/address |
+| 37 | Office GPS | **Requires owner on-site confirmation** | Set 3 Dec from a Maps pin (12.8154086, 77.6653965, 150 m) | Owner on site |
+| 38 | Bill scan cannot tell which side is Kanrad | Unit-verified | Direction now decided by GSTIN (Settings) before name matching; both-sides-us/unknown still makes the user choose. Gemini not called | Browser with a real bill (uses AI credits) |
+
+## Counts
+- Staging-verified (database/server): 1, 6, 10 (rounding), 17 → **4** (+ the 11 items verified earlier on production fixtures that still need a staging re-run: 7, 19, 23, 24, 25, 26, 27, 35 and unit-verified 8, 9, 16)
+- Code only / needs browser: 2, 3, 11, 13, 14, 15, 21, 22, 28, 29, 32, 33, 36, 38 → **14**
+- Open (not built or needs a decision): 4, 5, 20, 31, 34 → **5**
+- Not reproduced from source: 12, 18, 27 → **3**
+- Deferred / owner: 30, 37 → **2**
+- **Fixed per the browser+database rule: 0** until the browser checklist runs.
+
+## Decisions needed (recommendation first)
+1. **Payment-before-reversal (invoices, dispatches).** Built: an invoice with payments cannot be reversed; reverse the payments first (blocker is named). *Recommended — keep.* Alternative: one atomic "reverse invoice and its payments".
+2. **Who may reverse.** Built: administrators, plus any role granted `reverse_invoice` / `reverse_dispatch` in the role matrix (admin-only by default). *Recommended — grant to Finance roles only after review.*
+3. **Dispatch with a shipment or invoice.** Built: blocked until the invoice is reversed / the shipment removed. *Recommended — keep.*
+4. **Material deactivation (5).** Recommended: allow deactivation but warn with stock on hand, open POs and BOMs listed; block only when open POs exist.
+5. **GST pricing (10).** Built per your earlier decision: item prices are before GST, default 18%, 0% = exempt, rate snapshot on the invoice. Confirm that is how prices are quoted to customers.
+6. **Payables reversal (20).** Recommended: mirror the invoice design (`reverse_purchase_invoice`, reason, audit, payments first).
+7. **Production release.** 00095–00100 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
+
+## Idempotency — what is atomic and what is not
+All 12 protected create actions still do **claim → write → mark completed** as three round trips (PostgREST has no multi-statement transaction).
+- Crash after claim, before the write: row stays `in_progress`; retries get "still being saved" until 120 s pass, then the next retry runs the write (nothing was written, so no duplicate).
+- Crash after the write committed, before "completed" is stored: same recovery path would write again (a possible duplicate, never a false "saved"). The remedy is a database function doing claim + write + completion in one transaction; intended next for invoice and payment creation. Not yet done.
+- The reversals (invoice, dispatch) ARE single database transactions.
+
+## "Supabase only" — what leaves Kanrad's Supabase projects
+| Integration | What it receives | Notes |
 |---|---|---|
-| Fixed and verified | 12 | 1, 7, 8, 9, 14, 16, 17, 23, 24, 25, 26, 35 |
-| Not reproduced on current code | 2 | 12 (optional invoice number — exact failing screen needed; do not change), 27 (loss approval works; hardened) |
-| **Fixed or confirmed — total** | **14** | |
-| Partly fixed | 3 | 15 (contact remove button only), 19 (removal block only; reversal is #20), 34 (eligibility only; preview/confirm screen outstanding) |
-| Configuration | 1 | 37 (office GPS set by owner; confirm on site) |
-| Open | 20 | 2, 3, 4, 5, 6, 10, 11, 13, 18, 20, 21, 22, 28, 29, 30 (deferred by owner), 31, 32, 33, 36, 38 |
-| **Remaining — total** | **24** | |
-
-Status key: FIXED = reproduced, fixed and verified through the real server action · NOT REPRODUCED = works on current code ·
-OPEN = not yet investigated or fixed in this pass.
-
-| # | Finding | Status | Root cause / note | Verification |
-|---|---------|--------|-------------------|--------------|
-| 1 | Duplicate record after Save | **FIXED** (server + client); browser check pending | Payload-hash dedupe replaced by per-submission request IDs (UUID made by the form: reused on retry/double-click, new for each intentional submission, primary-key unique in `request_dedupe` per portal). Failed requests release their claim. The six server-rendered status forms now use `SubmitButton` (disabled + spinner while pending). Limit: claim and write are separate round trips (no multi-statement transaction through PostgREST); a crash between them keeps the claim (errs towards NOT duplicating); stale claims expire after 10 min | tests/e2e/duplicate-submit.sh in BOTH portals: 6 concurrent same-ID requests -> 1 record; retry after success -> 1; two intentional identical records (different IDs) -> both created; failed request retried with same ID -> succeeds; same ID in Houseware and Cookers -> one record each. Unit tests for key/ID rotation |
-| 2 | Add Stock no confirmation | OPEN | | — |
-| 3 | Item Master stale | OPEN (server side verified) | List re-reads fresh after a write on the server (tested on Rejections). Item Master client table state still to check in a browser | — |
-| 4 | Production 15–20 s, no progress | OPEN | | — |
-| 5 | Materials cannot be deleted | OPEN | Product decision: deactivate when referenced | — |
-| 6 | Dispatched orders cannot be cancelled | OPEN | Needs reversal workflow design | — |
-| 7 | Customer delete silent | **FIXED** | Removal is a soft delete already; it now refuses (with a clear message) while the customer has unpaid invoices or open orders, and failures are friendly | Real action, both portals: blocked with open invoice, allowed when clear, history untouched |
-| 8 | Date shifts 00:00–05:30 IST | **FIXED** | `formatDate` used the server's UTC clock; 37 files used the UTC date as 'today'. Now `todayIST()` / Asia/Kolkata; date-only values never shift. Payroll 'previous month' also uses IST | Unit tests at 23:59, 00:00, 05:29, 05:30 IST, month/year/leap boundaries, run under UTC and Los Angeles |
-| 9 | Money precision | **FIXED** | `formatCurrency` rounded to whole rupees (₹425.30 showed ₹425). Now paise when present, float noise removed (`roundMoney`), order totals rounded | Unit tests |
-| 10 | Invoice adds 18% GST silently | OPEN | Product decision: tax-inclusive vs exclusive | — |
-| 11 | Cooker category dropdown empty | OPEN | Cooker has no categories yet (empty by design) — check empty-state UI | — |
-| 12 | Optional invoice number required | NOT REPRODUCED | Purchase-invoice number is optional in the form, schema, action and database (nullable). Need the exact screen from the QA report | — |
-| 13 | Production blocked by missing costing | OPEN | | — |
-| 14 | Invalid supplier email silent | **FIXED** | Native browser email check blocked submit without our message; forms are now `noValidate` so the visible field error shows | Typecheck/build; visual check in a browser still needed |
-| 15 | Icon-only delete unlabeled | **FIXED** (contacts) | Remove button had no accessible name; now labelled with the person's name. Other icon-only buttons not yet audited | — |
-| 16 | Warehouse "1 item, 0 units" | **FIXED** | Counts now pluralised from real numbers (`pluralize`) | Unit tests |
-| 17 | Cooker dashboard shows Houseware numbers | **FIXED** (unit + fixture verified; live Gemini not called) | Stats cards were already isolated, but the AI insights and suggestions caches were single module-level variables shared by both portals: whichever portal asked first filled the cache for an hour/30 min and the other portal was served that portal's insights. Now one cache slot per portal | tests/e2e/dashboard-isolation.sh (cards, cached reads) + tests/portal-cache.test.ts (insights/suggestions cache cannot cross portals). The Gemini call itself was not exercised (credits deferred) |
-| 18 | Market Intel aluminium "depleted" | OPEN | | — |
-| 19 | Supplier deletable with open payable | **FIXED** (block); reversal OPEN | Supplier removal now refuses while unpaid bills or open POs exist. The payable void/reverse workflow (finding 20) is still to build | Real action, both portals |
-| 20 | Wrong payable cannot be reversed | OPEN | Needs void/reverse workflow | — |
-| 21 | Attendance screen stale | OPEN | | — |
-| 22 | Worker list stale after add/remove | OPEN | | — |
-| 23 | Add User broken, orphan worker | **FIXED** | `ON CONFLICT (auth_id)` is invalid: the unique index is partial (`WHERE auth_id IS NOT NULL`). Replaced with lookup + update/insert; validation before any write; compensation (deletes new login + profiles) on failure; friendly errors | Real action, both portals: valid user created in the right portal only; invalid email, short password, non-admin rejected with no rows left |
-| 24 | PO creation fails in Cookers | **FIXED** | Code inserted `line_amount`, a column that exists in neither portal | Real action, both portals: PO + 2 lines, total 425.30 = 10×12.5 + 3×100.1, KH-/KHCO- numbering |
-| 25 | PO creation silent in Houseware | **FIXED** | Same cause; failures now return a clear message and leave nothing behind (also when order links fail) | Bad material id → friendly error, PO count unchanged |
-| 26 | Leave requests fail (uuid/text) | **FIXED** | Trigger `notify_leave_request` wrote `NEW.id::text` into a uuid column. Migration 00093 fixes both portals; self-test creates a leave and its notification, then rolls back | Applied; self-test passed in both portals |
-| 27 | Return "Loss" silent failure | NOT REPRODUCED (+hardened) | Server action stores `loss` and the Total Loss card updates (tested). Added: only a pending rejection can be decided, once; friendly errors | Loss and non-loss approvals tested; second approval now refused |
-| 28 | Share Portal does nothing | OPEN | | — |
-| 29 | Export buttons do nothing | OPEN | | — |
-| 30 | Order from Photo model unavailable | OPEN (deferred by owner) | Gemini model/credits postponed to the end | — |
-| 31 | Inconsistent dropdowns | OPEN | | — |
-| 32 | No Actions column (Cooker customers) | OPEN | | — |
-| 33 | Role matrix not editable | OPEN | Product decision | — |
-| 34 | Payroll generates without confirmation | PARTLY FIXED | Eligibility fixed: admins and accounts with no salary are skipped (no more zero-value rows); generation was already idempotent per worker/period. The month/year picker + preview + confirm screen is still to build | — |
-| 35 | Payroll Role shows permissions | **FIXED** | Role column showed the department field, which holds permission areas for login users. Now only Operator/Helper titles are shown, else blank | — |
-| 36 | Missing GSTIN/address | OPEN | Likely configuration | — |
-| 37 | Office GPS may be wrong | CONFIGURATION | Set by the owner on 3 Dec from a Maps pin (12.8154086, 77.6653965, 150 m) — confirm on site | — |
-| 38 | Bill scan cannot tell which side is Kanrad | OPEN | | — |
+| Supabase (production + staging) | All ERP data, files (per-portal storage buckets), logins | Kanrad-owned |
+| Vercel | The app, request/response logs, env vars (incl. service-role keys as Secrets) | Hosting; logs may contain URLs and error text |
+| Gemini (Google) | Bill / order-photo images and extracted text; AI insight prompts (aggregated business figures, product/customer names) | Only when AI features are used; blocked on Preview |
+| Sarvam | Voice recordings and chat text for voice/AI assistant | Blocked on Preview |
+| Resend | Recipient email, subject and body (PO emails, notifications, PDFs) | Blocked on Preview |
+| Metals price API | Nothing about Kanrad (price lookup only) | Blocked on Preview |
+Not all business data stays solely in Supabase. No integration was disabled or changed on production.
 
 ## QA test remnants (ZQA)
-Not touched. A QA login `zzqa.test@example.com` still exists in Supabase Auth. A reviewed dry-run + cleanup script is still to be written.
+Staging: workflow tests create and delete their own `ZQA…` rows; three staging-only logins exist (`zqa.admin@`, `zqa.finance@` (an inventory-manager role), `zqa.worker@` at `example.invalid`) — created without invitation email. Production: QA login `zzqa.test@example.com` still exists in Auth and was **not** touched; a reviewed dry-run + cleanup script is still to be written.

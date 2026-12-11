@@ -79,12 +79,12 @@ export default async function CustomersPage({
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Link href={`/customers/${c.id}`} aria-label={`View ${c.name}`}>
-                          <Button size="icon" variant="ghost" className="h-8 w-8"><Eye className="h-4 w-4" /></Button>
-                        </Link>
-                        <Link href={`/customers/${c.id}/edit`} aria-label={`Edit ${c.name}`}>
-                          <Button size="icon" variant="ghost" className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
-                        </Link>
+                        <Button asChild size="icon" variant="ghost" className="h-8 w-8" aria-label={`View ${c.name}`}>
+                          <Link href={`/customers/${c.id}`}><Eye className="h-4 w-4" /></Link>
+                        </Button>
+                        <Button asChild size="icon" variant="ghost" className="h-8 w-8" aria-label={`Edit ${c.name}`}>
+                          <Link href={`/customers/${c.id}/edit`}><Pencil className="h-4 w-4" /></Link>
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>

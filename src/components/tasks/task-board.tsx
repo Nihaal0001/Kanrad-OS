@@ -108,6 +108,7 @@ export function TaskBoard({ tasks }: TaskBoardProps) {
                         <Button
                           variant="ghost"
                           size="icon"
+          aria-label="Task actions"
                           className="h-6 w-6 shrink-0"
                         >
                           <MoreHorizontal className="h-3.5 w-3.5" />

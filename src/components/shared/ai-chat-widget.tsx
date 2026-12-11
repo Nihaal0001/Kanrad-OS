@@ -287,7 +287,7 @@ export function AIChatWidget() {
             </div>
             <div className="flex items-center gap-0.5">
               {speaking && (
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={stopSpeaking}>
+                <Button variant="ghost" size="icon" aria-label="Stop speaking" className="h-8 w-8 text-muted-foreground" onClick={stopSpeaking}>
                   <VolumeX className="h-4 w-4" />
                 </Button>
               )}
@@ -457,6 +457,7 @@ export function AIChatWidget() {
               <Button
                 variant={recording ? "destructive" : "ghost"}
                 size="icon"
+                aria-label={recording ? "Stop recording" : "Start voice input"}
                 className={cn("h-8 w-8 shrink-0 rounded-lg", recording && "animate-pulse")}
                 onClick={recording ? stopRecording : startRecording}
                 disabled={loading || transcribing}

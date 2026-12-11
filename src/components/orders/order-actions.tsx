@@ -106,18 +106,25 @@ export function OrderActions({ order, hasCosting, canReverseDispatch = false }: 
           </Link>
         </Button>
 
-        {transitions.map((t) =>
-          t.status === "confirmed" && !hasCosting ? null : (
-            <Button
-              key={t.status}
-              className="w-full"
-              disabled={isPending}
-              onClick={() => handleStatusChange(t.status)}
-            >
-              {t.label}
-            </Button>
+        {transitions.map((t) => {
+          const needsCosting = t.status === "confirmed" && !hasCosting
+          return (
+            <div key={t.status} className="space-y-1">
+              <Button
+                className="w-full"
+                disabled={isPending || needsCosting}
+                onClick={() => handleStatusChange(t.status)}
+              >
+                {t.label}
+              </Button>
+              {needsCosting && (
+                <p className="text-xs text-muted-foreground" role="note">
+                  Costing is required before this order can be confirmed. Use &quot;Do Costing First&quot; above.
+                </p>
+              )}
+            </div>
           )
-        )}
+        })}
 
         {order.status === "dispatched" && canReverseDispatch && (
           <ReasonDialog

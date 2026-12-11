@@ -64,7 +64,7 @@ function EntryRow({ entry, canDeleteEntries }: { entry: any; canDeleteEntries: b
     <>
       <TableRow className="cursor-pointer hover:bg-muted/40" onClick={() => setExpanded((p) => !p)}>
         <TableCell className="w-8 pr-0">
-          <Button variant="ghost" size="icon" className="h-6 w-6 pointer-events-none">
+          <Button variant="ghost" size="icon" aria-hidden="true" tabIndex={-1} className="h-6 w-6 pointer-events-none">
             {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           </Button>
         </TableCell>

@@ -234,6 +234,7 @@ export function PurchaseOrdersTable({ purchaseOrders }: PurchaseOrdersTableProps
                         <Button
                           variant="ghost"
                           size="icon"
+          aria-label="Purchase order actions"
                           className="h-8 w-8"
                           disabled={deletingId === po.id}
                         >
