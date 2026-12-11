@@ -47,6 +47,7 @@ export function PaymentActions({ paymentId }: PaymentActionsProps) {
           <Button
             variant="ghost"
             size="icon"
+          aria-label="Payment actions"
             className="h-8 w-8 shrink-0"
             disabled={deleting}
           >

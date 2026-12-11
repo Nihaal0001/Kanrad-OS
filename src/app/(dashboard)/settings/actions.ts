@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
+import { validateOrgSettings } from "@/lib/validators/org"
 
 export async function saveOrgSettings(formData: FormData) {
   const supabase = await createClient()
@@ -10,17 +11,12 @@ export async function saveOrgSettings(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  const settings = {
-    org_name: (formData.get("org_name") as string) || "KANRAD ERP",
-    org_type: (formData.get("org_type") as string) || "",
-    gstin: (formData.get("gstin") as string) || "",
-    address: (formData.get("address") as string) || "",
-    city: (formData.get("city") as string) || "",
-    state: (formData.get("state") as string) || "",
-    pincode: (formData.get("pincode") as string) || "",
-    phone: (formData.get("phone") as string) || "",
-    email: (formData.get("email") as string) || "",
-  }
+  const { data: profile } = await supabase.from("profiles").select("role").eq("auth_id", user.id).maybeSingle()
+  if (profile?.role !== "admin") return { error: "Only an administrator can change organisation details" }
+
+  const checked = validateOrgSettings(Object.fromEntries(formData))
+  if ("error" in checked) return { error: checked.error }
+  const settings = checked.value
 
   const { error } = await supabase
     .from("app_settings")

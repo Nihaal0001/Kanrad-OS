@@ -1,15 +1,20 @@
 // Client-side CSV and Excel export utilities
+import { toast } from "sonner"
+
+/** One CSV field: RFC 4180 quoting (quotes doubled, not backslash-escaped) and no spreadsheet-formula injection from text. */
+export function csvField(val: unknown): string {
+  let text = val === null || val === undefined ? "" : String(val)
+  if (typeof val === "string" && /^[=+\-@\t\r]/.test(text) && !/^[-+]?\d+(\.\d+)?$/.test(text)) text = `'${text}`
+  return `"${text.replace(/"/g, '""')}"`
+}
 
 export function arrayToCSV(
   data: Record<string, unknown>[],
   columns: { key: string; label: string }[]
 ): string {
-  const header = columns.map((c) => JSON.stringify(c.label)).join(",")
+  const header = columns.map((c) => csvField(c.label)).join(",")
   const rows = data.map((row) =>
-    columns.map((c) => {
-      const val = row[c.key]
-      return JSON.stringify(val ?? "")
-    }).join(",")
+    columns.map((c) => csvField(row[c.key])).join(",")
   )
   return [header, ...rows].join("\n")
 }
@@ -140,6 +145,10 @@ function triggerDownload(blob: Blob, filename: string) {
   const a = document.createElement("a")
   a.href = url
   a.download = filename
+  a.style.display = "none"
+  document.body.appendChild(a) // Firefox/Safari ignore clicks on detached links
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000) // revoking at once cancels the download in some browsers
+  toast.success(`Downloaded ${filename}`)
 }

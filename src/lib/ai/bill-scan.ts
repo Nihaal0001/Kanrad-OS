@@ -96,7 +96,22 @@ Rules — accuracy matters more than completeness:
 `.trim()
 
 /** Which side of the bill is us? Compared against a list of our own names. */
-export function detectDirection(seller: string, buyer: string, ownNames: string[]): BillDirection {
+export function detectDirection(
+  seller: string,
+  buyer: string,
+  ownNames: string[],
+  gst?: { sellerGst?: string; buyerGst?: string; ownGstins: string[] }
+): BillDirection {
+  // A GSTIN is exact, so it beats any name guess: it settles the side when it matches exactly one party.
+  if (gst) {
+    const g = (v?: string) => (v ?? "").toUpperCase().replace(/\s+/g, "")
+    const own = gst.ownGstins.map(g).filter((v) => v.length === 15)
+    const sellerIsUs = own.includes(g(gst.sellerGst))
+    const buyerIsUs = own.includes(g(gst.buyerGst))
+    if (buyerIsUs && !sellerIsUs) return "purchase"
+    if (sellerIsUs && !buyerIsUs) return "sales"
+    if (sellerIsUs && buyerIsUs) return "unknown"
+  }
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "")
   const own = ownNames.map(norm).filter((n) => n.length >= 3)
   const hit = (name: string) => {

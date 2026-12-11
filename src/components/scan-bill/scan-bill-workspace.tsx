@@ -20,6 +20,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CustomerSelect } from "@/components/orders/customer-select"
 import { ProductSelect } from "@/components/orders/product-select"
+import { submitOnce } from "@/lib/request-id"
+import { NativeSelect } from "@/components/ui/native-select"
 
 type Direction = "purchase" | "sales"
 
@@ -317,8 +319,7 @@ export function ScanBillWorkspace({ customers }: Props) {
     setBusy("saving")
     setError(null)
     try {
-      const res = await confirmScannedBill({
-        direction,
+      const res = await submitOnce("confirmScannedBill", (request_id) => confirmScannedBill({ request_id, direction,
         party_name: partyName.trim(),
         party_gst: partyGst.trim(),
         party_address: direction === "sales" ? partyAddress.trim() : "",
@@ -356,7 +357,7 @@ export function ScanBillWorkspace({ customers }: Props) {
               : undefined,
           }
         }),
-      })
+      }))
       if ("duplicate" in res && res.duplicate) { setDuplicateNote(res.duplicate); setAllowDuplicate(false); setAskOpen(false); return }
       if ("error" in res && res.error) { setError(res.error); toast.error(res.error); setAskOpen(false); return }
       const d = res.data!
@@ -549,14 +550,14 @@ export function ScanBillWorkspace({ customers }: Props) {
                           <Input placeholder="Code" value={l.newSku} onChange={(e) => patch(l.key, { newSku: e.target.value, confirmed: false })} />
                           <Input placeholder="Name" value={l.newName} onChange={(e) => patch(l.key, { newName: e.target.value, confirmed: false })} />
                           <Input placeholder="Unit" value={l.newUnit} onChange={(e) => patch(l.key, { newUnit: e.target.value, confirmed: false })} />
-                          <select
-                            className="h-9 rounded-md border bg-background px-2 text-sm sm:col-span-1"
+                          <NativeSelect
+                            className="sm:col-span-1"
                             value={l.newCategory}
                             onChange={(e) => patch(l.key, { newCategory: e.target.value, confirmed: false })}
                           >
                             <option value="">Category…</option>
                             {result.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                          </select>
+                          </NativeSelect>
                           <Input type="number" min={0} placeholder="Min stock" value={l.newMinStock} onChange={(e) => patch(l.key, { newMinStock: e.target.value, confirmed: false })} />
                           <Input placeholder="Storage location" value={l.newLocation} onChange={(e) => patch(l.key, { newLocation: e.target.value, confirmed: false })} />
                         </div>

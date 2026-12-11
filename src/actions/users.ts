@@ -117,6 +117,10 @@ export async function createUser(data: {
 
   revalidateTag("users", {})
   revalidateTag("permissions", {})
+  revalidateTag("workers", {})
+  revalidatePath("/hr")
+  revalidatePath("/hr/attendance")
+  revalidatePath("/hr/payroll")
   revalidatePath("/users")
 
   await logAudit({
@@ -180,6 +184,10 @@ export async function updateUserRole(
 
   revalidateTag("users", {})
   revalidateTag("permissions", {})
+  revalidateTag("workers", {})
+  revalidatePath("/hr")
+  revalidatePath("/hr/attendance")
+  revalidatePath("/hr/payroll")
   revalidatePath("/users")
 
   await logAudit({ entityType: "user", entityId: id, action: "updated", newValues: { role } })
@@ -200,6 +208,10 @@ export async function toggleUserActive(
 
   revalidateTag("users", {})
   revalidateTag("permissions", {})
+  revalidateTag("workers", {})
+  revalidatePath("/hr")
+  revalidatePath("/hr/attendance")
+  revalidatePath("/hr/payroll")
   revalidatePath("/users")
 
   await logAudit({ entityType: "user", entityId: id, action: "updated", newValues: { is_active } })

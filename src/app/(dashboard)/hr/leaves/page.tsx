@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { SubmitButton } from "@/components/shared/submit-button"
 
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-100 text-amber-700",
@@ -71,9 +72,9 @@ export default async function LeavesPage() {
                         await updateLeaveStatus(leave.id, "approved")
                       }}
                     >
-                      <Button type="submit" size="sm" variant="outline" className="text-emerald-600 border-emerald-600/30 hover:bg-emerald-50">
+                      <SubmitButton type="submit" size="sm" variant="outline" className="text-emerald-600 border-emerald-600/30 hover:bg-emerald-50">
                         Approve
-                      </Button>
+                      </SubmitButton>
                     </form>
                     <form
                       action={async () => {
@@ -81,9 +82,9 @@ export default async function LeavesPage() {
                         await updateLeaveStatus(leave.id, "rejected")
                       }}
                     >
-                      <Button type="submit" size="sm" variant="outline" className="text-destructive border-destructive/30 hover:bg-red-50">
+                      <SubmitButton type="submit" size="sm" variant="outline" className="text-destructive border-destructive/30 hover:bg-red-50">
                         Reject
-                      </Button>
+                      </SubmitButton>
                     </form>
                   </div>
                 )}

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { OrgSettingsForm } from "./org-settings-form"
 import { KioskSettingsForm } from "./kiosk-settings-form"
 import { getOrgSettings, getOfficeLocation } from "./actions"
+import { supabaseProjectRef } from "@/lib/supabase/config"
 import { ExportAllButton } from "@/components/settings/export-all-button"
 
 const MODULES = [
@@ -93,7 +94,7 @@ export default async function SettingsPage() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between rounded-lg border border-border p-3 text-sm max-sm:flex-col max-sm:items-start max-sm:gap-1">
               <span className="text-muted-foreground">Project Ref</span>
-              <code className="font-mono text-xs max-sm:break-all">bdskmkfubdmmzvntzzgu</code>
+              <code className="font-mono text-xs max-sm:break-all">{supabaseProjectRef()}</code>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border p-3 text-sm max-sm:flex-col max-sm:items-start max-sm:gap-1">
               <span className="text-muted-foreground">Migrations Applied</span>

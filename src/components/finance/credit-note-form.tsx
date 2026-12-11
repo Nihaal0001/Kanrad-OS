@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { todayIST } from "@/lib/utils"
+import { submitOnce } from "@/lib/request-id"
 
 interface Invoice {
   id: string
@@ -77,7 +78,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
 
   function onSubmit(data: CreditNoteFormData) {
     startTransition(async () => {
-      const result = await createCreditNote(data)
+      const result = await submitOnce("createCreditNote", (request_id) => createCreditNote({ ...data, request_id }))
       if (result && "error" in result && result.error) {
         toast.error(result.error)
       } else {

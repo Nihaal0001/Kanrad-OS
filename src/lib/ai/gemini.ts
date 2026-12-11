@@ -1,9 +1,10 @@
 import { GoogleGenerativeAI } from "@google/generative-ai"
+import { externalKey } from "@/lib/external-services"
 
 let client: GoogleGenerativeAI | null = null
 
 export function getGeminiClient() {
-  const key = process.env.GEMINI_API_KEY
+  const key = externalKey("GEMINI_API_KEY")
   if (!key) return null
   if (!client) client = new GoogleGenerativeAI(key)
   return client

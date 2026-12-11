@@ -380,6 +380,13 @@ export async function addDailyProduction(
 
 // ==================== Daily Production Log ====================
 
+/**
+ * Logs a day's production. The whole write (costing gate, stock sufficiency under row locks, the log, the
+ * stock ledger, FIFO batch consumption / return, warehouse item and order status) is ONE database
+ * transaction — log_production_atomic (migration 00105) — so it is fast (a handful of round trips instead of
+ * ~20) and all-or-nothing. Unit conversion and wastage stay here (src/lib/costing.ts) and are passed in as
+ * per-piece quantities per BOM material.
+ */
 export async function logDailyProduction(data: {
   order_id: string
   log_date: string
@@ -391,259 +398,82 @@ export async function logDailyProduction(data: {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  // Costing must be done before production can be logged against an order —
-  // mirrors the draft → confirmed gate in updateOrderStatus, but enforced
-  // here directly since this is the actual write path production uses.
-  // Uses the admin client because order_costings' RLS is finance/admin-only
-  // — production staff logging a batch aren't finance, so the session client
-  // would always read back null here even when a costing exists.
-  const { data: costing } = await createAdminClient()
-    .from("order_costings")
-    .select("id")
-    .eq("order_id", data.order_id)
-    .maybeSingle()
-  if (!costing) return { error: "Complete costing for this order before logging production." }
-
-  // Captured before the upsert so we can consume only the incremental
-  // quantity from inventory — logDailyProduction upserts on (order_id,
-  // log_date), so editing an existing day's log must not re-consume
-  // material for the portion already deducted.
-  const { data: existingLog } = await supabase
-    .from("production_daily_logs")
-    .select("quantity_produced")
-    .eq("order_id", data.order_id)
-    .eq("log_date", data.log_date)
-    .maybeSingle()
-  const deltaProduced = data.quantity_produced - (existingLog?.quantity_produced ?? 0)
-
-  // Order + BOM fetched up front — needed both for the shortage check below
-  // (must reject before writing anything) and for the consumption/status
-  // logic further down.
   const { data: order } = await supabase
     .from("orders")
-    .select("order_number, total_quantity, status, product_variant")
+    .select("order_number, product_variant")
     .eq("id", data.order_id)
-    .single()
+    .maybeSingle()
+  if (!order) return { error: "Order not found" }
 
   const admin = createAdminClient()
-  const { data: bom } = order
-    ? await admin
-        .from("bom_headers")
-        .select("id, product_sku")
-        .eq("product_name", order.product_variant)
-        .eq("is_active", true)
-        .maybeSingle()
-    : { data: null }
+  const { data: bom } = await admin
+    .from("bom_headers")
+    .select("id, product_sku")
+    .eq("product_name", order.product_variant)
+    .eq("is_active", true)
+    .maybeSingle()
 
   const { data: bomItems } = bom
     ? await admin
         .from("bom_items")
-        .select("qty_required, unit, wastage_pct, material:materials(id, name, sku, current_stock, unit, weight_kg, circle_type, diameter_mm, thickness_mm, cost_per_unit)")
+        .select("qty_required, unit, wastage_pct, material:materials(id, weight_kg, circle_type, diameter_mm, thickness_mm, name, unit)")
         .eq("bom_id", bom.id)
     : { data: null }
 
-  // Block logging production if there isn't enough raw material on hand to
-  // cover today's pieces — surfaces the shortage instead of silently letting
-  // stock (and other orders drawing on the same material) go negative.
-  if (deltaProduced > 0 && bomItems) {
-    const short: string[] = []
-    for (const bi of bomItems) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mat = Array.isArray(bi.material) ? bi.material[0] : bi.material as any
-      if (!mat) continue
-      const needed = bomQtyInStockUnit(bi.qty_required, mat, bi.unit) * (1 + (bi.wastage_pct ?? 0) / 100) * deltaProduced
-      if (needed > (mat.current_stock ?? 0)) {
-        short.push(`${mat.name} (need ${Math.round(needed * 100) / 100} ${mat.unit}, have ${mat.current_stock ?? 0})`)
-      }
-    }
-    if (short.length > 0) {
-      return {
-        error: `Not enough material in stock to log this production: ${short.join(", ")}. Raise a purchase order for the shortage first.`,
-      }
-    }
+  const lines = (bomItems ?? []).flatMap((bi) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const mat = (Array.isArray(bi.material) ? bi.material[0] : bi.material) as any
+    if (!mat) return []
+    return [{
+      material_id: mat.id as string,
+      per_piece: bomQtyInStockUnit(bi.qty_required, mat, bi.unit) * (1 + (bi.wastage_pct ?? 0) / 100),
+    }]
+  })
+
+  const { data: result, error } = await supabase.rpc("log_production_atomic", {
+    p_order_id: data.order_id,
+    p_log_date: data.log_date,
+    p_produced: data.quantity_produced,
+    p_rejected: data.quantity_rejected,
+    p_notes: data.notes ?? "",
+    p_lines: lines,
+    p_product_sku: bom?.product_sku ?? null,
+  })
+  if (error) {
+    return { error: error.code === "P0001" ? error.message : "Could not save production. Nothing was changed — please try again." }
   }
+  const out = result as { delta: number; order_number: string; old_status: string; new_status: string }
 
-  const { error } = await supabase
-    .from("production_daily_logs")
-    .upsert({
-      order_id: data.order_id,
-      log_date: data.log_date,
-      quantity_produced: data.quantity_produced,
-      quantity_rejected: data.quantity_rejected,
-      notes: data.notes || null,
-    }, { onConflict: "order_id,log_date" })
-
-  if (error) return { error: error.message }
-
-  // Audit the production output entry
   await logAudit({
     entityType: "production_log",
     entityId: data.order_id,
-    entityLabel: `${order?.order_number ?? "Order"} — ${data.log_date}`,
+    entityLabel: `${order.order_number} — ${data.log_date}`,
     action: "created",
-    newValues: {
-      quantity_produced: data.quantity_produced,
-      quantity_rejected: data.quantity_rejected,
-    },
+    newValues: { quantity_produced: data.quantity_produced, quantity_rejected: data.quantity_rejected },
   })
-
-  const consumptionFailures: string[] = []
-  if (order) {
-    const { data: logs } = await supabase
-      .from("production_daily_logs")
-      .select("quantity_produced")
-      .eq("order_id", data.order_id)
-
-    const totalProduced = (logs ?? []).reduce((s, l) => s + (l.quantity_produced ?? 0), 0)
-
-    // Deduct raw materials for the pieces made in *this* log, FIFO — oldest
-    // purchased batch consumed first, same rule as manual stock adjustments.
-    // Sufficiency was already checked above before the log was written.
-    if (bomItems && deltaProduced < 0) {
-      // The day's log was edited down: put the un-made pieces' material back,
-      // otherwise stock stays deducted for pieces that were never produced.
-      await Promise.all(
-        bomItems.map(async (bi) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const mat = Array.isArray(bi.material) ? bi.material[0] : bi.material as any
-          if (!mat) return
-          const back = Math.round(
-            bomQtyInStockUnit(bi.qty_required, mat, bi.unit) * (1 + (bi.wastage_pct ?? 0) / 100) * -deltaProduced * 10000
-          ) / 10000
-          if (back <= 0) return
-          const { error: returnError } = await admin.from("stock_transactions").insert({
-            material_id: mat.id,
-            type: "return",
-            quantity: back,
-            reference_type: "order",
-            reference_id: data.order_id,
-            notes: `Returned — ${order.order_number} production log for ${data.log_date} reduced`,
-          })
-          if (returnError) {
-            console.error("[production] material return failed:", mat.name, returnError.message)
-            consumptionFailures.push(mat.name)
-            return
-          }
-          // Keep FIFO batches in step with the ledger: the returned quantity
-          // goes back in as a batch at the material's current average cost.
-          const { data: costRow } = await admin.from("materials").select("cost_per_unit").eq("id", mat.id).single()
-          const { error: batchError } = await admin.from("stock_batches").insert({
-            material_id: mat.id,
-            quantity_remaining: back,
-            unit_cost: costRow?.cost_per_unit ?? 0,
-          })
-          if (batchError) console.error("[production] returned batch insert failed:", mat.name, batchError.message)
-        })
-      )
-      revalidateTag("materials", {})
-      revalidateTag("stock_transactions", {})
-    }
-
-    if (bomItems && deltaProduced > 0) {
-      // Each BOM material consumes its own stock_transactions row and its
-      // own stock_batches — materials are independent of each other, so
-      // they run concurrently. Within one material, batches must stay FIFO
-      // for the "remaining" bookkeeping, but once that consumption plan is
-      // computed (cheap, in-memory) the actual row updates no longer depend
-      // on each other and can fire together too.
-      await Promise.all(
-        bomItems.map(async (bi) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const mat = Array.isArray(bi.material) ? bi.material[0] : bi.material as any
-          if (!mat) return
-          const needed = Math.round(
-            bomQtyInStockUnit(bi.qty_required, mat, bi.unit) * (1 + (bi.wastage_pct ?? 0) / 100) * deltaProduced * 10000
-          ) / 10000
-          if (needed <= 0) return
-
-          const { error: consumeError } = await admin.from("stock_transactions").insert({
-            material_id: mat.id,
-            type: "production_out",
-            quantity: -needed,
-            reference_type: "order",
-            reference_id: data.order_id,
-            notes: `Auto-consumed for ${order.order_number} — ${data.log_date}`,
-          })
-          if (consumeError) {
-            console.error("[production] material consumption failed:", mat.name, consumeError.message)
-            consumptionFailures.push(mat.name)
-            return
-          }
-
-          let remaining = needed
-          const { data: batches } = await admin
-            .from("stock_batches")
-            .select("id, quantity_remaining")
-            .eq("material_id", mat.id)
-            .gt("quantity_remaining", 0)
-            .order("received_at", { ascending: true })
-
-          const batchPlan: { id: string; newQty: number }[] = []
-          for (const batch of batches ?? []) {
-            if (remaining <= 0) break
-            const consume = Math.min(remaining, batch.quantity_remaining)
-            batchPlan.push({ id: batch.id, newQty: batch.quantity_remaining - consume })
-            remaining -= consume
-          }
-
-          await Promise.all(
-            batchPlan.map((b) =>
-              admin.from("stock_batches").update({ quantity_remaining: b.newQty }).eq("id", b.id)
-            )
-          )
-        })
-      )
-
-      revalidateTag("materials", {})
-      revalidateTag("stock_transactions", {})
-    }
-
-    await admin.from("warehouse_items").upsert(
-      {
-        order_id: data.order_id,
-        item_name: order.product_variant,
-        sku: bom?.product_sku ?? null,
-        quantity: totalProduced,
-        unit: "pcs",
-      },
-      { onConflict: "order_id" }
-    )
-
-    if (["confirmed", "in_production", "completed"].includes(order.status)) {
-      const nextStatus =
-        order.total_quantity > 0 && totalProduced >= order.total_quantity
-          ? "completed"
-          : "in_production"
-
-      if (nextStatus !== order.status) {
-        await supabase.from("orders").update({ status: nextStatus }).eq("id", data.order_id)
-        await logAudit({
-          entityType: "order",
-          entityId: data.order_id,
-          entityLabel: order.order_number,
-          action: "status_changed",
-          oldValues: { status: order.status },
-          newValues: { status: nextStatus },
-        })
-        revalidateTag("orders", {})
-        revalidatePath("/orders")
-        revalidatePath(`/orders/${data.order_id}`)
-      }
-    }
-
-    revalidateTag("warehouse_items", {})
-    revalidatePath("/warehouse")
+  if (out.new_status !== out.old_status) {
+    await logAudit({
+      entityType: "order",
+      entityId: data.order_id,
+      entityLabel: order.order_number,
+      action: "status_changed",
+      oldValues: { status: out.old_status },
+      newValues: { status: out.new_status },
+    })
+    revalidateTag("orders", {})
+    revalidatePath("/orders")
+    revalidatePath(`/orders/${data.order_id}`)
   }
 
+  if (out.delta !== 0) {
+    revalidateTag("materials", {})
+    revalidateTag("stock_transactions", {})
+  }
+  revalidateTag("warehouse_items", {})
+  revalidatePath("/warehouse")
   revalidatePath(`/production/${data.order_id}`)
   revalidateTag("production", {})
   revalidatePath("/production")
-  if (consumptionFailures.length) {
-    return {
-      success: true,
-      warning: `Production saved, but stock could not be updated for: ${consumptionFailures.join(", ")}. Check Inventory and adjust manually.`,
-    }
-  }
   return { success: true }
 }
 

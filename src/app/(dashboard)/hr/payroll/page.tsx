@@ -16,6 +16,7 @@ import { DeleteButton } from "@/components/hr/delete-button"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
+import { SubmitButton } from "@/components/shared/submit-button"
 
 function formatCurrency(n: number) {
   return n.toLocaleString("en-IN", { minimumFractionDigits: 2 })
@@ -115,9 +116,9 @@ export default async function PayrollPage({ searchParams }: Props) {
                               await updatePayrollStatus(p.id, "paid")
                             }}
                           >
-                            <Button type="submit" size="sm" variant="outline" className="text-emerald-600 border-emerald-600/30 text-xs h-7 px-2">
+                            <SubmitButton type="submit" size="sm" variant="outline" className="text-emerald-600 border-emerald-600/30 text-xs h-7 px-2">
                               Mark Paid
-                            </Button>
+                            </SubmitButton>
                           </form>
                         ) : (
                           <Badge className="bg-emerald-100 text-emerald-700 text-xs font-medium">Paid</Badge>

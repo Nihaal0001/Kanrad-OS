@@ -1,20 +1,20 @@
 "use client"
 
-import { useState, useMemo, useCallback, useTransition } from "react"
+import { DeactivateMaterialDialog } from "@/components/inventory/deactivate-material-dialog"
+import { useState, useMemo, useTransition } from "react"
 import Link from "@/components/portal/link"
 import { useRouter } from "@/lib/portal/navigation"
 import { MoreHorizontal, Search, Pencil, Trash2, Download, RefreshCw } from "lucide-react"
 
 import type { MaterialWithCategory } from "@/lib/supabase/types"
-import { friendlyError, todayIST } from "@/lib/utils"
-import { deleteMaterial, applyCirclePricing } from "@/actions/inventory"
+import { todayIST } from "@/lib/utils"
+import { applyCirclePricing } from "@/actions/inventory"
 import { downloadExcel } from "@/lib/export"
 import { CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import {
   Table,
   TableBody,
@@ -40,8 +40,8 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
   const router = useRouter()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
-  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const materialName = (id: string) => materials.find((m) => m.id === id)?.name ?? "this material"
   const [aluPrice, setAluPrice] = useState<string>("")
   const [isPending, startTransition] = useTransition()
 
@@ -65,23 +65,6 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
     return result
   }, [materials, categoryFilter, search])
 
-  const handleDelete = useCallback(
-    async (id: string) => {
-      setDeletingId(id)
-      const result = await deleteMaterial(id)
-      setDeletingId(null)
-      setConfirmId(null)
-
-      if ("error" in result && result.error) {
-        toast.error(friendlyError(result.error))
-        return
-      }
-
-      toast.success("Material deactivated")
-      router.refresh()
-    },
-    [router]
-  )
 
   const aluPriceNum = parseFloat(aluPrice) || 0
 
@@ -282,7 +265,6 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          disabled={deletingId === material.id}
                         >
                           <MoreHorizontal className="h-4 w-4" />
                           <span className="sr-only">Actions</span>
@@ -299,7 +281,6 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
                           onClick={() => setConfirmId(material.id)}
-                          disabled={deletingId === material.id}
                         >
                           <Trash2 className="h-4 w-4" />
                           Deactivate
@@ -314,14 +295,10 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirmId !== null}
-        onOpenChange={(open) => { if (!open) setConfirmId(null) }}
-        title="Deactivate Material"
-        description="This material will be hidden from active lists but not permanently deleted. Continue?"
-        confirmLabel="Deactivate"
-        onConfirm={() => confirmId && handleDelete(confirmId)}
-        loading={deletingId !== null}
+      <DeactivateMaterialDialog
+        material={confirmId ? { id: confirmId, name: materialName(confirmId) } : null}
+        onClose={() => setConfirmId(null)}
+        onDone={() => { setConfirmId(null); router.refresh() }}
       />
     </div>
   )

@@ -6,6 +6,7 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
+import { NativeSelect } from "@/components/ui/native-select"
 
 interface Category {
   id: string
@@ -53,10 +54,10 @@ export function ExpenseFilters({
 
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3">
-      <select
+      <NativeSelect
         value={category}
         onChange={(e) => setCategory(e.target.value)}
-        className="h-9 rounded-md border bg-background px-3 text-sm"
+        className="w-auto"
       >
         <option value="">All categories</option>
         {categories.map((c) => (
@@ -64,7 +65,7 @@ export function ExpenseFilters({
             {c.name}
           </option>
         ))}
-      </select>
+      </NativeSelect>
 
       <div className="w-[170px]">
         <DatePicker value={from || undefined} onChange={setFrom} placeholder="From date" />

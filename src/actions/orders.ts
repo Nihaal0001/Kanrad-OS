@@ -8,6 +8,7 @@ import { orderSchema, type OrderFormData } from "@/lib/validators/order"
 import { logAudit } from "@/actions/audit"
 import type { OrderItem } from "@/lib/supabase/types"
 import { getOrderStyleSummary } from "@/lib/order-styles"
+import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
 export const getOrders = unstable_cache(
   async (filters?: { status?: string; priority?: string; search?: string }) => {
@@ -60,7 +61,11 @@ export async function getOrder(id: string) {
 
 const VALID_ORDER_STATUSES = ["draft", "confirmed", "in_production", "completed", "dispatched", "cancelled"] as const
 
-export async function createOrder(formData: OrderFormData) {
+export async function createOrder(formData: OrderFormData & WithRequestId) {
+  return withRequestId("createOrder", formData, (formData) => createOrderImpl(formData as OrderFormData))
+}
+
+async function createOrderImpl(formData: OrderFormData) {
   const validated = orderSchema.parse(formData)
   const supabase = await createClient()
 
@@ -316,4 +321,25 @@ export async function duplicateOrder(id: string) {
   revalidatePath("/orders")
   await logAudit({ entityType: "order", entityId: newOrder.id, entityLabel: newOrder.order_number, action: "created", newValues: { duplicated_from: id } })
   return { data: newOrder }
+}
+
+export async function canReverseDispatch(): Promise<boolean> {
+  const supabase = await createClient()
+  const { data } = await supabase.rpc("can_reverse_dispatch")
+  return data === true
+}
+
+/** Reverse every active dispatch of an order in one transaction (database function enforces permission, reason, blockers). */
+export async function reverseOrderDispatch(orderId: string, reason: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
+
+  const { data, error } = await supabase.rpc("reverse_order_dispatch", { p_order_id: orderId, p_reason: reason })
+  if (error) return { error: error.code === "P0001" ? error.message : "Could not reverse the dispatch. Please try again." }
+
+  for (const tag of ["orders", "dashboard", "warehouse_items", "invoices", "finance"]) revalidateTag(tag, {})
+  for (const path of ["/orders", `/orders/${orderId}`, "/warehouse", "/history", "/"]) revalidatePath(path)
+  await logAudit({ entityType: "order", entityId: orderId, action: "reversed", newValues: { reason, ...(data as object) } })
+  return { success: true as const, movements: (data as { movements_reversed?: number } | null)?.movements_reversed ?? 0, quantity: (data as { quantity_restored?: number } | null)?.quantity_restored ?? 0 }
 }

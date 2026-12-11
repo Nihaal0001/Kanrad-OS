@@ -5,6 +5,7 @@ import { revalidateTag, revalidatePath } from "next/cache"
 import { fetchPcpsMonthly, type PcpsIndicator } from "@/lib/market/pcps"
 import { getUsdInrMonthEnds, getUsdInrSpot } from "@/lib/market/fx"
 import { todayIST } from "@/lib/utils"
+import { externalKey } from "@/lib/external-services"
 
 const TROY_OZ_PER_MT = 32_150.75
 
@@ -14,7 +15,7 @@ async function fetchLmePricesInr(): Promise<{
   aluminium: number | null
   nickel: number | null
 }> {
-  const key = process.env.METALS_API_KEY
+  const key = externalKey("METALS_API_KEY")
   if (!key) return { aluminium: null, nickel: null }
 
   const url = `https://metals-api.com/api/latest?access_key=${key}&base=USD&symbols=LME-ALU,LME-NI,INR`

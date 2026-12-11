@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { submitOnce } from "@/lib/request-id"
 
 export interface POMaterialOption {
   id: string
@@ -230,7 +231,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
   async function onSubmit(data: PurchaseOrderFormData) {
     setLoading(true)
     try {
-      const result = await createPurchaseOrder(data)
+      const result = await submitOnce("createPurchaseOrder", (request_id) => createPurchaseOrder({ ...data, request_id }))
       if (result && "error" in result && result.error) {
         toast.error(friendlyError(result.error))
         return

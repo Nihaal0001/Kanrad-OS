@@ -146,9 +146,9 @@ export function ScheduleClient({ orders, roster, weekStart, initialTab = "produc
           {/* Calendar */}
           <div className="lg:col-span-2 rounded-xl border border-border bg-card overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-              <Button variant="ghost" size="icon" onClick={prevMonth}><ChevronLeft className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" aria-label="Previous month" onClick={prevMonth}><ChevronLeft className="h-4 w-4" /></Button>
               <h2 className="font-semibold">{monthLabel}</h2>
-              <Button variant="ghost" size="icon" onClick={nextMonth}><ChevronRight className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" aria-label="Next month" onClick={nextMonth}><ChevronRight className="h-4 w-4" /></Button>
             </div>
             <div className="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-border/60 text-[11px] text-muted-foreground">
               <span className="font-medium">Status:</span>

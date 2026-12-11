@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server"
 import { rateLimit } from "@/lib/rate-limit"
 import { getOrderStyleSummary } from "@/lib/order-styles"
 import { todayIST } from "@/lib/utils"
+import { createPortalTtlCache } from "@/lib/portal/ttl-cache"
+import { getPortal } from "@/lib/portal/server"
 
 // ===== Types =====
 
@@ -114,8 +116,9 @@ BE INSIGHTFUL, not just descriptive — this is the most important rule:
 - BAD: "Order KH-ORD-...001 is 20% produced." (just a number)  |  "Some orders may be at risk." (too vague)`
 
 // Simple in-memory cache
-let insightsCache: { data: Insight[]; timestamp: number } | null = null
 const INSIGHTS_TTL = 60 * 60 * 1000 // 1 hour
+// One slot per portal: Cookers must never be shown Houseware's insights (or the reverse)
+const insightsCache = createPortalTtlCache<Insight[]>(INSIGHTS_TTL)
 
 export async function generateInsights(): Promise<
   { insights: Insight[] } | { error: string }
@@ -124,10 +127,10 @@ export async function generateInsights(): Promise<
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  // Return cached if fresh
-  if (insightsCache && Date.now() - insightsCache.timestamp < INSIGHTS_TTL) {
-    return { insights: insightsCache.data }
-  }
+  const portal = await getPortal()
+  // Return cached if fresh (this portal's own)
+  const cachedInsights = insightsCache.get(portal)
+  if (cachedInsights) return { insights: cachedInsights }
 
   try {
     const context = await buildERPContext()
@@ -140,7 +143,7 @@ export async function generateInsights(): Promise<
     const cleaned = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim()
     const parsed = JSON.parse(cleaned) as Insight[]
 
-    insightsCache = { data: parsed, timestamp: Date.now() }
+    insightsCache.set(portal, parsed)
     return { insights: parsed }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "AI insights unavailable"
@@ -155,7 +158,7 @@ export async function refreshInsights(): Promise<
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  insightsCache = null
+  insightsCache.clear(await getPortal())
   return generateInsights()
 }
 
@@ -182,8 +185,8 @@ section), not from a standalone "new PO" page — that page no longer exists.
 
 Prioritize urgent items: low stock → point to the affected order to raise a PO, deadline risk → check production, pending leaves → review, etc.`
 
-let suggestionsCache: { data: Suggestion[]; timestamp: number } | null = null
 const SUGGESTIONS_TTL = 30 * 60 * 1000 // 30 minutes
+const suggestionsCache = createPortalTtlCache<Suggestion[]>(SUGGESTIONS_TTL)
 
 export async function getSmartSuggestions(): Promise<
   { suggestions: Suggestion[] } | { error: string }
@@ -192,12 +195,9 @@ export async function getSmartSuggestions(): Promise<
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  if (
-    suggestionsCache &&
-    Date.now() - suggestionsCache.timestamp < SUGGESTIONS_TTL
-  ) {
-    return { suggestions: suggestionsCache.data }
-  }
+  const portal = await getPortal()
+  const cachedSuggestions = suggestionsCache.get(portal)
+  if (cachedSuggestions) return { suggestions: cachedSuggestions }
 
   try {
     const context = await buildERPContext()
@@ -209,7 +209,7 @@ export async function getSmartSuggestions(): Promise<
     const cleaned = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim()
     const parsed = JSON.parse(cleaned) as Suggestion[]
 
-    suggestionsCache = { data: parsed, timestamp: Date.now() }
+    suggestionsCache.set(portal, parsed)
     return { suggestions: parsed }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "AI suggestions unavailable"

@@ -1,7 +1,7 @@
 export const revalidate = 60
 
 import Link from "@/components/portal/link"
-import { Plus } from "lucide-react"
+import { Eye, Pencil, Plus } from "lucide-react"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -53,6 +53,7 @@ export default async function CustomersPage({
                   <TableHead>Phone</TableHead>
                   <TableHead>Payment Terms</TableHead>
                   <TableHead>Credit Limit</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -75,6 +76,16 @@ export default async function CustomersPage({
                       {c.credit_limit != null
                         ? `₹${c.credit_limit.toLocaleString("en-IN")}`
                         : "—"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button asChild size="icon" variant="ghost" className="h-8 w-8" aria-label={`View ${c.name}`}>
+                          <Link href={`/customers/${c.id}`}><Eye className="h-4 w-4" /></Link>
+                        </Button>
+                        <Button asChild size="icon" variant="ghost" className="h-8 w-8" aria-label={`Edit ${c.name}`}>
+                          <Link href={`/customers/${c.id}/edit`}><Pencil className="h-4 w-4" /></Link>
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

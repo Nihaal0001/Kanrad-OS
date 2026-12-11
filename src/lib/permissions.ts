@@ -4,10 +4,12 @@ export type Permission =
   | "dashboard" | "orders" | "inventory" | "production"
   | "tasks" | "finance" | "hr"
   | "notifications" | "settings" | "users" | "analytics"
+  | "reverse_invoice" | "reverse_dispatch" | "reverse_payable"
 
 export const ALL_PERMISSIONS: Permission[] = [
   "dashboard", "orders", "inventory", "production",
   "tasks", "finance", "hr", "notifications", "settings", "users", "analytics",
+  "reverse_invoice", "reverse_dispatch", "reverse_payable",
 ]
 
 export const MODULE_LABELS: Record<Permission, string> = {
@@ -22,6 +24,9 @@ export const MODULE_LABELS: Record<Permission, string> = {
   settings: "Settings",
   users: "User Management",
   analytics: "Analytics (Market Intel, Schedule, Forecasting)",
+  reverse_invoice: "Action: reverse an invoice",
+  reverse_dispatch: "Action: reverse a dispatch",
+  reverse_payable: "Action: reverse a purchase bill",
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {

@@ -2,16 +2,18 @@ import { notFound } from "next/navigation"
 import Link from "@/components/portal/link"
 import { ArrowLeft } from "lucide-react"
 
-import { getPurchaseInvoice, updatePurchaseInvoiceStatus } from "@/actions/purchase-invoices"
+import { canReversePayable, getPurchaseBillStockInfo, getPurchaseInvoice, updatePurchaseInvoiceStatus } from "@/actions/purchase-invoices"
 import { createClient } from "@/lib/supabase/server"
 import { PageHeader } from "@/components/shared/page-header"
 import { PurchasePaymentForm } from "@/components/finance/purchase-payment-form"
+import { ReversePurchaseBillButton } from "@/components/finance/reverse-purchase-bill-button"
 import { PurchaseInvoiceActions } from "@/components/finance/purchase-invoice-actions"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
+import { SubmitButton } from "@/components/shared/submit-button"
 
 const STATUS_STYLES: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -63,6 +65,8 @@ export default async function PurchaseInvoiceDetailPage({ params }: Props) {
     notFound()
   }
 
+  const canReverse = await canReversePayable()
+  const stockInfo = canReverse && invoice.status !== "draft" ? await getPurchaseBillStockInfo(id) : { receiptCount: 0, receivedQuantity: 0 }
   const outstanding = Math.max(0, (invoice.total_amount ?? 0) - (invoice.amount_paid ?? 0))
 
   async function markReceived() {
@@ -93,9 +97,9 @@ export default async function PurchaseInvoiceDetailPage({ params }: Props) {
 
           {invoice.status === "draft" && (
             <form action={markReceived}>
-              <Button type="submit" size="sm" variant="outline">
+              <SubmitButton type="submit" size="sm" variant="outline">
                 Mark as Received
-              </Button>
+              </SubmitButton>
             </form>
           )}
 
@@ -107,16 +111,25 @@ export default async function PurchaseInvoiceDetailPage({ params }: Props) {
             />
           )}
 
-          {invoice.status !== "cancelled" && invoice.status !== "paid" && (
+          {invoice.status !== "draft" && invoice.status !== "cancelled" && !invoice.reversed_at && (invoice.amount_paid ?? 0) === 0 && canReverse && (
+            <ReversePurchaseBillButton
+              billId={id}
+              billNumber={invoice.invoice_number || "bill"}
+              receivedQuantity={stockInfo.receivedQuantity}
+              receiptCount={stockInfo.receiptCount}
+            />
+          )}
+
+          {invoice.status === "draft" && (
             <form action={cancelInvoice}>
-              <Button
+              <SubmitButton
                 type="submit"
                 size="sm"
                 variant="ghost"
                 className="text-destructive hover:text-destructive"
               >
                 Cancel
-              </Button>
+              </SubmitButton>
             </form>
           )}
 
@@ -128,6 +141,14 @@ export default async function PurchaseInvoiceDetailPage({ params }: Props) {
           />
         </div>
       </PageHeader>
+
+      {invoice.reversed_at && (
+        <div role="status" className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          <p className="font-medium text-destructive">Reversed on {String(invoice.reversed_at).slice(0, 10)}</p>
+          <p className="text-muted-foreground">Reason: {invoice.reversal_reason}</p>
+          <p className="text-muted-foreground">Stock received against this bill was not changed.</p>
+        </div>
+      )}
 
       <Button variant="ghost" size="sm" asChild className="mb-6 -mt-4">
         <Link href="/finance/purchases">

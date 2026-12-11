@@ -6,6 +6,7 @@
 
 import { Resend } from "resend"
 import { getPortal } from "@/lib/portal/server"
+import { externalKey } from "@/lib/external-services"
 
 function esc(s: string): string {
   return String(s)
@@ -31,12 +32,12 @@ async function sendEmail(opts: {
   html: string
   attachments?: { filename: string; content: Buffer }[]
 }): Promise<EmailResult> {
-  if (!process.env.RESEND_API_KEY) {
-    console.warn("[email] RESEND_API_KEY not set — skipping email")
-    return { success: false, error: "RESEND_API_KEY not configured" }
+  if (!externalKey("RESEND_API_KEY")) {
+    console.warn("[email] email disabled or RESEND_API_KEY not set — skipping email")
+    return { success: false, error: "Email is not available in this environment" }
   }
 
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = new Resend(externalKey("RESEND_API_KEY"))
   // Same sender for both portals, so the subject says which one this is about
   const subject = (await getPortal()) === "cooker" ? `[COOKERS] ${opts.subject}` : opts.subject
 

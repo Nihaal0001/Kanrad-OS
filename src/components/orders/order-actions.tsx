@@ -5,7 +5,8 @@ import { usePortalHref } from "@/components/portal/portal-context"
 import { useRouter } from "@/lib/portal/navigation"
 
 import { toast } from "sonner"
-import { updateOrderStatus, deleteOrder, duplicateOrder } from "@/actions/orders"
+import { updateOrderStatus, deleteOrder, duplicateOrder, reverseOrderDispatch } from "@/actions/orders"
+import { ReasonDialog } from "@/components/shared/reason-dialog"
 import type { OrderDetail } from "@/lib/supabase/types"
 
 import { Button } from "@/components/ui/button"
@@ -32,9 +33,10 @@ interface OrderActionsProps {
   order: OrderDetail
   /** Whether costing (order_costings row) has been done for this order — required before it can leave draft. */
   hasCosting: boolean
+  canReverseDispatch?: boolean
 }
 
-export function OrderActions({ order, hasCosting }: OrderActionsProps) {
+export function OrderActions({ order, hasCosting, canReverseDispatch = false }: OrderActionsProps) {
   const portalHref = usePortalHref()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -104,17 +106,44 @@ export function OrderActions({ order, hasCosting }: OrderActionsProps) {
           </Link>
         </Button>
 
-        {transitions.map((t) =>
-          t.status === "confirmed" && !hasCosting ? null : (
-            <Button
-              key={t.status}
-              className="w-full"
-              disabled={isPending}
-              onClick={() => handleStatusChange(t.status)}
-            >
-              {t.label}
-            </Button>
+        {transitions.map((t) => {
+          const needsCosting = t.status === "confirmed" && !hasCosting
+          return (
+            <div key={t.status} className="space-y-1">
+              <Button
+                className="w-full"
+                disabled={isPending || needsCosting}
+                onClick={() => handleStatusChange(t.status)}
+              >
+                {t.label}
+              </Button>
+              {needsCosting && (
+                <p className="text-xs text-muted-foreground" role="note">
+                  Costing is required before this order can be confirmed. Use &quot;Do Costing First&quot; above.
+                </p>
+              )}
+            </div>
           )
+        })}
+
+        {order.status === "dispatched" && canReverseDispatch && (
+          <ReasonDialog
+            triggerLabel="Reverse dispatch"
+            title="Reverse this dispatch?"
+            description="Stock that left with this dispatch goes back to the same warehouse rows, the original dispatch records stay for the audit trail, and the order returns to Completed so it can be cancelled or re-dispatched. Blocked while an invoice or shipment depends on it (the message names it)."
+            confirmLabel="Reverse dispatch"
+            onConfirm={async (reason) => {
+              const res = await reverseOrderDispatch(order.id, reason)
+              if (!("success" in res)) return { error: res.error ?? "Could not reverse the dispatch" }
+              const moved = "movements" in res ? (res.movements ?? 0) : 0
+              toast.success(moved > 0 ? `Dispatch reversed — ${"quantity" in res ? res.quantity : 0} restored to stock` : "Dispatch reversed — no stock had moved")
+              router.refresh()
+              return {}
+            }}
+          />
+        )}
+        {order.status === "dispatched" && !canReverseDispatch && (
+          <p className="text-xs text-muted-foreground">A dispatched order can only be cancelled after an administrator reverses the dispatch.</p>
         )}
 
         {order.status !== "cancelled" && order.status !== "dispatched" && (

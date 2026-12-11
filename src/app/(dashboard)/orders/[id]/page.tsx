@@ -4,7 +4,7 @@ import { portalHref } from "@/lib/portal/shared"
 import Link from "@/components/portal/link"
 import { Image as ImageIcon, Pencil } from "lucide-react"
 
-import { getOrder } from "@/actions/orders"
+import { canReverseDispatch, getOrder } from "@/actions/orders"
 import { hasOrderCosting } from "@/actions/finance"
 import { getMaterialsForOrders, getOpenPOsForOrderMaterials } from "@/actions/inventory"
 import { getSuppliers } from "@/actions/suppliers"
@@ -379,7 +379,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           <OrderAISummary orderId={order.id} />
 
           {/* Quick Actions Card */}
-          <OrderActions order={order} hasCosting={hasCosting} />
+          <OrderActions order={order} hasCosting={hasCosting} canReverseDispatch={order.status === "dispatched" ? await canReverseDispatch() : false} />
         </div>
       </div>
     </>

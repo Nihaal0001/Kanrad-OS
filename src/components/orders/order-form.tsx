@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/card"
 import { ProductSelect } from "@/components/orders/product-select"
 import { Separator } from "@/components/ui/separator"
+import { submitOnce } from "@/lib/request-id"
+import { GstRateField } from "@/components/orders/gst-rate-field"
 
 interface BomProduct {
   id: string
@@ -67,7 +69,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
       description: order?.description ?? "",
       deadline: order?.deadline ?? "",
       priority: "normal",
-      gst_rate: 18,
+      gst_rate: order?.gst_rate ?? 18,
       payment_terms: order?.payment_terms ?? 30,
       notes: "",
       items: existingItems?.length
@@ -106,7 +108,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
         toast.success("Order updated")
         router.push(`/orders/${order.id}`)
       } else {
-        const result = await createOrder(submitData)
+        const result = await submitOnce("createOrder", (request_id) => createOrder({ ...submitData, request_id }))
         if (result && "error" in result && result.error) { setError(result.error); toast.error(result.error); return }
         if (result && "data" in result && result.data) { toast.success("Order created"); router.push("/orders") }
       }
@@ -170,6 +172,8 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
               <p className="text-xs text-muted-foreground">Filled from the customer&apos;s terms — change it for this order if needed. The invoice falls due this many days after it is raised.</p>
             )}
           </div>
+
+          <GstRateField value={form.watch("gst_rate")} onChange={(v) => form.setValue("gst_rate", v, { shouldValidate: true })} />
 
           {/* Deadline */}
           <div className="space-y-2">

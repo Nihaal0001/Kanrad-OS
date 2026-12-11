@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { submitOnce } from "@/lib/request-id"
 
 export interface Receivable {
   id: string
@@ -76,14 +77,13 @@ export function ReceivablesList({ receivables: initialReceivables }: { receivabl
   async function handleConfirmPayment() {
     if (!payingRow) return
     setSubmitting(true)
-    const result = await createPayment({
-      invoice_id: payingRow.id,
+    const result = await submitOnce("createPayment", (request_id) => createPayment({ request_id, invoice_id: payingRow.id,
       amount: payingRow.amount_due,
       method: method as "cash" | "bank_transfer" | "cheque" | "upi" | "other",
       reference,
       payment_date: paymentDate,
       notes: "",
-    })
+    }))
     setSubmitting(false)
 
     if ("error" in result && result.error) {

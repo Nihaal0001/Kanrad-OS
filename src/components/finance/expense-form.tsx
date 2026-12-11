@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select"
 import { ExpenseCategoryDialog } from "./expense-category-dialog"
 import { todayIST } from "@/lib/utils"
+import { submitOnce } from "@/lib/request-id"
 
 interface ExpenseFormProps {
   categories: { id: string; name: string }[]
@@ -68,7 +69,7 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
 
     const result = editId
       ? await updateExpense(editId, data)
-      : await createExpense(data)
+      : await submitOnce("createExpense", (request_id) => createExpense({ ...data, request_id }))
 
     setLoading(false)
 

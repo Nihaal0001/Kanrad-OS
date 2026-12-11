@@ -61,7 +61,7 @@ export function HRDateFilter({ value, type }: DateFilterProps) {
           </div>
         </div>
         {value && (
-          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={clear}>
+          <Button variant="ghost" size="icon" aria-label="Clear date filter" className="h-9 w-9" onClick={clear}>
             <X className="h-4 w-4" />
           </Button>
         )}
@@ -83,7 +83,7 @@ export function HRDateFilter({ value, type }: DateFilterProps) {
         </div>
       </div>
       {value && (
-        <Button variant="ghost" size="icon" className="h-9 w-9" onClick={clear}>
+        <Button variant="ghost" size="icon" aria-label="Clear date filter" className="h-9 w-9" onClick={clear}>
           <X className="h-4 w-4" />
         </Button>
       )}

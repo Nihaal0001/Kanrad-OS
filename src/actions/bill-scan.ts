@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { logAudit } from "@/actions/audit"
 import { createInvoice } from "@/actions/finance"
 import { billDueDateFromToday } from "@/lib/payment-terms"
+import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
 const lineSchema = z.object({
   description: z.string().min(1, "Every line needs a description"),
@@ -69,7 +70,11 @@ function bust(direction: "purchase" | "sales") {
  * Book a reviewed, scanned bill. Purchase bill → stock received + average cost + payable.
  * Sales bill → receivable only (stock is not touched). Runs only after the user said yes.
  */
-export async function confirmScannedBill(input: ScannedBillPayload) {
+export async function confirmScannedBill(input: ScannedBillPayload & WithRequestId) {
+  return withRequestId("confirmScannedBill", input, (input) => confirmScannedBillImpl(input as ScannedBillPayload))
+}
+
+async function confirmScannedBillImpl(input: ScannedBillPayload) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
@@ -244,7 +249,11 @@ export async function confirmScannedBill(input: ScannedBillPayload) {
  * Typed (not scanned) stock entry: one material, one supplier bill. Same booking as a scanned
  * purchase bill — stock in, average cost, payable — but admin only.
  */
-export async function addStockEntry(input: ScannedBillPayload) {
+export async function addStockEntry(input: ScannedBillPayload & WithRequestId) {
+  return withRequestId("addStockEntry", input, (input) => addStockEntryImpl(input as ScannedBillPayload))
+}
+
+async function addStockEntryImpl(input: ScannedBillPayload) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }

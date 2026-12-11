@@ -2,6 +2,7 @@
 
 import { z } from "zod"
 import { Resend } from "resend"
+import { externalKey } from "@/lib/external-services"
 
 const schema = z.object({
   name: z.string().min(1, "Name is required").max(100),
@@ -37,11 +38,11 @@ export async function submitReachOut(formData: ReachOutFormData) {
   const priorityLabel = PRIORITY_LABELS[d.priority]
 
   const ownerEmail = process.env.OWNER_EMAIL
-  if (!ownerEmail || !process.env.RESEND_API_KEY) {
+  if (!ownerEmail || !externalKey("RESEND_API_KEY")) {
     return { success: true }
   }
 
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = new Resend(externalKey("RESEND_API_KEY"))
   const FROM = process.env.EMAIL_FROM || "KANRAD ERP <notifications@kanraderp.in>"
 
   const html = `

@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { logAudit } from "@/actions/audit"
 import { rejectionSchema, approveReturnSchema } from "@/lib/validators/rejections"
 import type { RejectionFormData, ApproveReturnFormData } from "@/lib/validators/rejections"
+import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
 // ── Queries ──────────────────────────────────────────────────
 
@@ -51,7 +52,11 @@ export const getRejectionSummary = unstable_cache(
 
 // ── Mutations ────────────────────────────────────────────────
 
-export async function createRejection(formData: RejectionFormData) {
+export async function createRejection(formData: RejectionFormData & WithRequestId) {
+  return withRequestId("createRejection", formData, (formData) => createRejectionImpl(formData as RejectionFormData))
+}
+
+async function createRejectionImpl(formData: RejectionFormData) {
   const validated = rejectionSchema.parse(formData)
   const supabase = await createClient()
 

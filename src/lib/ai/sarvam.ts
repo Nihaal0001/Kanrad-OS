@@ -1,3 +1,5 @@
+import { externalKey } from "@/lib/external-services"
+
 const SARVAM_CHAT_URL = "https://api.sarvam.ai/v1/chat/completions"
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
 const SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
@@ -8,8 +10,8 @@ interface SarvamMessage {
 }
 
 function getKey() {
-  const key = process.env.SARVAM_API_KEY
-  if (!key) throw new Error("Sarvam API key not configured")
+  const key = externalKey("SARVAM_API_KEY")
+  if (!key) throw new Error("Voice/AI is not available in this environment")
   return key
 }
 

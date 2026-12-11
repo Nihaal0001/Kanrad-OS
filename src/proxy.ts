@@ -6,6 +6,7 @@ import {
   accessCookieName, hasValidAccessToken, makeAccessToken, ACCESS_TTL_SECONDS,
   geoCookieName, hasValidGeoToken, makeGeoToken, GEO_TTL_SECONDS,
 } from "@/lib/portal/access-cookie"
+import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config"
 
 export async function proxy(request: NextRequest) {
   // The portal comes ONLY from the URL. Anything a client sends in x-portal is discarded.
@@ -27,8 +28,8 @@ export async function proxy(request: NextRequest) {
   let supabaseResponse = respond()
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl(),
+    supabaseAnonKey(),
     {
       cookies: {
         getAll() {
@@ -49,7 +50,7 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   // Public API routes that don't require authentication (add new ones here explicitly)
-  const PUBLIC_API_ROUTES: string[] = ["/api/kiosk", "/api/cron", "/api/admin/revalidate", "/api/auth/login", "/api/auth/logout"]
+  const PUBLIC_API_ROUTES: string[] = ["/api/kiosk", "/api/cron", "/api/admin/revalidate", "/api/auth/login", "/api/auth/logout", "/api/health"]
   const isPublicApi = PUBLIC_API_ROUTES.some((r) => pathname.startsWith(r))
 
   // Not logged in → redirect to login (except for auth routes, kiosk, portal, scan, print, and explicitly public API routes)

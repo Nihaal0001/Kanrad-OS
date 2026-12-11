@@ -16,6 +16,9 @@ import { DatePicker } from "@/components/ui/date-picker"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ProductSelect } from "@/components/orders/product-select"
+import { submitOnce } from "@/lib/request-id"
+import { AddCategoryInline } from "@/components/inventory/add-category-inline"
+import { NativeSelect } from "@/components/ui/native-select"
 
 interface Material {
   id: string; sku: string; name: string; unit: string; currentStock: number; cost: number
@@ -29,7 +32,6 @@ interface Props {
   suppliers: Array<{ id: string; name: string; gstin: string; state: string }>
 }
 
-const selectClass = "h-9 w-full rounded-md border bg-background px-2 text-sm"
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
 
 /** "272X2.4" → size */
@@ -149,8 +151,7 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
     setError(null)
     try {
       const size = createNew ? circleSize(newName) : null
-      const res = await addStockEntry({
-        direction: "purchase",
+      const res = await submitOnce("addStockEntry", (request_id) => addStockEntry({ request_id, direction: "purchase",
         party_name: supplierName.trim(),
         party_gst: supplierGst.trim(),
         place_of_supply: placeOfSupply.trim(),
@@ -177,7 +178,7 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
               }
             : undefined,
         }],
-      })
+      }))
       if ("duplicate" in res && res.duplicate) { setDuplicateNote(res.duplicate); setAllowDuplicate(false); setAskOpen(false); return }
       if (!("data" in res) || !res.data) {
         const msg = "error" in res && res.error ? res.error : "Could not add the stock"
@@ -220,10 +221,11 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
                 <Input placeholder="Code (SKU) *" value={newSku} onChange={(e) => setNewSku(e.target.value)} />
                 <Input placeholder="Name *" value={newName} onChange={(e) => setNewName(e.target.value)} />
                 <Input placeholder="Unit (pcs, kg, m…)" value={newUnit} onChange={(e) => setNewUnit(e.target.value)} />
-                <select className={selectClass} value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+                <NativeSelect value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
                   <option value="">Category…</option>
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
+                </NativeSelect>
+                {categories.length === 0 && <div className="sm:col-span-2"><AddCategoryInline onCreated={setNewCategory} /></div>}
                 <Input type="number" min={0} placeholder="Minimum stock" value={newMinStock} onChange={(e) => setNewMinStock(e.target.value)} />
                 <Input placeholder="Storage location" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
               </div>
@@ -303,10 +305,10 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Supplier</Label>
-            <select className={selectClass} value={supplierId} onChange={(e) => pickSupplier(e.target.value)}>
+            <NativeSelect value={supplierId} onChange={(e) => pickSupplier(e.target.value)}>
               <option value="">Pick a saved supplier…</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            </NativeSelect>
             <Input placeholder="…or type the supplier name" value={supplierName} onChange={(e) => { setSupplierName(e.target.value); setSupplierId("") }} />
           </div>
           <div className="space-y-1.5"><Label>GSTIN</Label><Input value={supplierGst} onChange={(e) => setSupplierGst(e.target.value)} /></div>

@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { todayIST } from "@/lib/utils"
+import { submitOnce } from "@/lib/request-id"
 
 const METHOD_LABELS: Record<string, string> = {
   cash: "Cash",
@@ -82,7 +83,7 @@ export function PurchasePaymentForm({
 
   async function onSubmit(data: PurchasePaymentFormData) {
     setLoading(true)
-    const result = await createPurchasePayment(data)
+    const result = await submitOnce("createPurchasePayment", (request_id) => createPurchasePayment({ ...data, request_id }))
     setLoading(false)
 
     if ("error" in result && result.error) {

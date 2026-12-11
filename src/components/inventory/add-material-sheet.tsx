@@ -12,6 +12,7 @@ import { numberOrNull } from "@/lib/utils"
 import { createMaterial } from "@/actions/inventory"
 import type { MaterialCategory } from "@/lib/supabase/types"
 
+import { AddCategoryInline } from "@/components/inventory/add-category-inline"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -146,6 +147,7 @@ export function AddMaterialSheet({ categories }: Props) {
                       </Select>
                     )}
                   />
+                  {categories.length === 0 && <AddCategoryInline onCreated={(id) => form.setValue("category_id", id)} />}
                 </div>
                 <div className="space-y-1.5">
                   <Label>Unit *</Label>

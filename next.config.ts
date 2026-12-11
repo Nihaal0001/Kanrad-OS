@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
-const SUPABASE_HOST = "bdskmkfubdmmzvntzzgu.supabase.co"
+// Allow the browser to reach only the Supabase project this deployment is configured for.
+const SUPABASE_HOST = process.env.NEXT_PUBLIC_SUPABASE_URL
+  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host
+  : ""
 
 const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
