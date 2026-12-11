@@ -88,7 +88,7 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 34 | Payroll without confirmation | Code only | Month/year chooser, read-only Preview table (who, days, OT, deductions, bonus, est. net, already-generated count), explicit Confirm; future/current month refused; existing records skipped | Browser; staging action run |
 | 35 | Payroll Role shows permissions | Verified earlier | | — |
 | 36 | GSTIN/address | Code only | Organisation settings now validate GSTIN/PIN/email/phone with plain messages and are admin-only (any signed-in user could previously overwrite them). The values themselves are owner configuration | Owner to enter GSTIN/address |
-| 37 | Office GPS | **Requires owner on-site confirmation** | Set 3 Dec from a Maps pin (12.8154086, 77.6653965, 150 m) | Owner on site |
+| 37 | Office GPS | **Requires owner on-site confirmation** | Set 3 Dec from a Maps pin (12.8154086, 77.6653965, 150 m). Gate logic unit-checked 12 Dec (inside at 0/100/149 m, outside at 200 m, weak signal over 300 m). Browser checks G1–G10 are in the browser checklist and not yet run. | Browser G1–G10 on staging, then owner on site with a real phone |
 | 38 | Bill scan cannot tell which side is Kanrad | Unit-verified | Direction now decided by GSTIN (Settings) before name matching; both-sides-us/unknown still makes the user choose. Gemini not called | Browser with a real bill (uses AI credits) |
 
 ## Counts (38 findings)

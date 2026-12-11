@@ -119,3 +119,23 @@ The owner approved changes to `ZQA-SEED-F` fixtures in staging only. No producti
 | 20, payable reversal | Reversed both `PB2-received-added-stock-p` and `PB1-received-no-stock-p` with reasons; each detail shows Cancelled and the reversal reason. PB2 showed the stock-unchanged banner, and linked `STOCK` remained 40 kg/₹1,000. PB2 was absent from Payables; Journal had an additional `purchase_invoice_reversal` entry for ₹1,180 alongside the original. Paid PB3 had no Reverse button; draft PB4 showed Cancel. | Reversed both `PB2-received-added-stock-c` and `PB1-received-no-stock-c` with reasons; each detail shows Cancelled and the reversal reason. PB2 showed the stock-unchanged banner, and linked `STOCK` remained 40 kg/₹1,000. PB2 was absent from Payables; Journal had an additional reversal entry. | PB1 disappearance from Payables was not separately rechecked; finance/worker permission checks, payment-reversal path, and journal net-zero math were not independently checked in browser (staging database suite covers the math and permissions). |
 
 This remains a partial QA run, not a full release sign-off or a replacement for the other findings in the checklist.
+
+## Geotagging (factory-location gate and QR attendance)
+
+Code paths: `src/lib/geo-gate.ts`, `/api/geo/verify`, `src/actions/attendance-qr.ts`, `/api/cron/impossible-commute`, Settings → kiosk location.
+Logic check (11–12 Dec, unit level): office pin 12.8154086, 77.6653965, radius 150 m. On the pin, 100 m and 149 m are inside. 200 m is outside. An accuracy over 300 m or a NaN reading is refused as weak signal. A location of 0,0 means the gate is off.
+
+Staging only, on the Preview, using staging data. Browsers can spoof GPS (DevTools → Sensors), so these checks show the logic works, not that a real phone reads correctly. The real-device check is on-site (finding 37).
+
+| # | Check | Expected |
+|---|---|---|
+| G1 | Set the staging office location to a test pin (Settings), radius 150 m | Saves; reloads showing the same values |
+| G2 | Worker account, Sensors override to the pin | Scan or sign-in passes; the attendance row stores lat/long |
+| G3 | Worker, override about 200 m away | Refused as outside; an audit entry `geo_block` is written; no attendance row |
+| G4 | Worker, override with poor accuracy (over 300 m) | Refused as weak signal |
+| G5 | Worker, location permission denied | Clear message; no crash; no attendance row |
+| G6 | Admin account, far away | Passes without GPS (by design) |
+| G7 | Location left at 0,0 | No gate; worker passes without GPS |
+| G8 | Same checks in the Cookers portal (cookie is per portal) | Same results; a Houseware pass does not unlock Cookers |
+| G9 | Expired QR code, then a valid one | Expired: "QR code expired"; valid: records IN, then OUT with overtime |
+| G10 | Two IN scans in a row | No duplicate attendance row |
