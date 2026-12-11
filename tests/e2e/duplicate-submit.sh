@@ -32,14 +32,16 @@ for S in public cooker; do PF=""; [ $S = cooker ] && PF=/cookers
   echo "===== portal $S"
   SUP=$(db $S POST suppliers '{"name":"ZQA-DUP-SUP"}' | idof); M=$(db $S POST materials '{"sku":"ZQA-DUP-1","name":"ZQA dup item","unit":"pcs"}' | idof)
   body(){ echo "[{\"request_id\":\"$1\",\"supplier_id\":\"$SUP\",\"order_date\":\"2026-12-10\",\"expected_date\":\"\",\"tax_rate\":18,\"order_ids\":[],\"items\":[{\"material_id\":\"$2\",\"quantity_ordered\":5,\"unit_price\":10}]}]"; }
-  post(){ curl -s -b $T/j.txt -X POST "$B$PF/inventory/purchase-orders/new" -H "Next-Action: $ID" -H "Content-Type: text/plain;charset=UTF-8" -H "Accept: text/x-component" --data "$1" | grep -E '^1:' | head -c 200; echo; }
+  post(){ curl -s -b $T/j.txt -X POST "$B$PF/inventory/purchase-orders/new" -H "Next-Action: $ID" -H "Content-Type: text/plain;charset=UTF-8" -H "Accept: text/x-component" --data "$1" | grep -E '^1:' | head -c 6000; echo; }
   pos(){ db $S GET "purchase_orders?supplier_name=eq.ZQA-DUP-SUP&select=id" | python3 -c "import sys,json;print(len(json.load(sys.stdin)))"; }
   R1=$(uuid)
   echo "-- double click / concurrent retries: 6 requests, same request ID"
   for i in 1 2 3 4 5 6; do post "$(body $R1 $M)" > $T/c$i.txt & done; wait
-  check "purchase orders" "$(pos)" 1; check "refused as already saved" "$(cat $T/c*.txt | grep -c 'already saved')" 5
+  check "purchase orders" "$(pos)" 1
+  # every duplicate is either told it is still being saved, or handed the record that was created; none is a failure
+  check "duplicates answered honestly (processing or the created record)" "$(cat $T/c*.txt | grep -cE 'still being saved|alreadySaved')" 5
   echo "-- network retry after the first one succeeded (same ID, later)"
-  post "$(body $R1 $M)" > $T/retry.txt; check "still one purchase order" "$(pos)" 1; grep -q "already saved" $T/retry.txt && echo "   ok   retry answered: already saved" || { echo "   FAIL retry reply"; OK=0; }
+  post "$(body $R1 $M)" > $T/retry.txt; check "still one purchase order" "$(pos)" 1; grep -q '"alreadySaved":true' $T/retry.txt && grep -q '"data"' $T/retry.txt && echo "   ok   retry returned the previously created record" || { echo "   FAIL retry reply: $(head -c 150 $T/retry.txt)"; OK=0; }
   echo "-- two INTENTIONAL identical records (different request IDs, identical contents), sent at the same moment"
   R2=$(uuid); R3=$(uuid)
   post "$(body $R2 $M)" > $T/i2.txt & post "$(body $R3 $M)" > $T/i3.txt & wait
@@ -47,9 +49,18 @@ for S in public cooker; do PF=""; [ $S = cooker ] && PF=/cookers
   echo "-- failed request, then retry of the same submission (same ID)"
   R4=$(uuid)
   post "$(body $R4 00000000-0000-0000-0000-000000000000)" > $T/f1.txt; post "$(body $R4 00000000-0000-0000-0000-000000000000)" > $T/f2.txt
-  grep -q "already saved" $T/f2.txt && { echo "   FAIL failed attempt was treated as saved"; OK=0; } || echo "   ok   second failure is a real failure, not 'already saved'"
+  grep -qE "already saved|alreadySaved|still being saved" $T/f2.txt && { echo "   FAIL failed attempt was treated as saved/processing"; OK=0; } || echo "   ok   second failure is a real failure, not 'already saved' or 'processing'"
   check "purchase orders after failures" "$(pos)" 3
   post "$(body $R4 $M)" > $T/f3.txt; check "retry with the same ID now succeeds" "$(pos)" 4
+  echo "-- server crash between claim and write: fresh claim = still processing; stale claim = recoverable"
+  R5=$(uuid); KEY="${A}:createPurchaseOrder:${R5}"
+  db $S POST request_dedupe "{\"key\":\"$KEY\",\"action\":\"createPurchaseOrder\",\"status\":\"in_progress\"}" >/dev/null
+  post "$(body $R5 $M)" > $T/p1.txt
+  grep -q "still being saved" $T/p1.txt && echo "   ok   in-progress retry says it is still being saved" || { echo "   FAIL in-progress reply: $(head -c 150 $T/p1.txt)"; OK=0; }
+  check "no record written while another request holds the claim" "$(pos)" 4
+  db $S PATCH "request_dedupe?key=eq.$KEY" "{\"updated_at\":\"2020-01-01T00:00:00Z\"}" >/dev/null
+  post "$(body $R5 $M)" > $T/p2.txt; check "stale claim is recovered and the record is written once" "$(pos)" 5
+  post "$(body $R5 $M)" > $T/p3.txt; check "retry after recovery returns the record, no second copy" "$(pos)" 5
   for id in $(db $S GET "purchase_orders?supplier_name=eq.ZQA-DUP-SUP&select=id" | python3 -c "import sys,json;print(' '.join(p['id'] for p in json.load(sys.stdin)))"); do db $S DELETE "purchase_order_items?purchase_order_id=eq.$id" >/dev/null; done
   db $S DELETE "purchase_orders?supplier_name=eq.ZQA-DUP-SUP" >/dev/null; db $S DELETE "materials?sku=like.ZQA-DUP*" >/dev/null; db $S DELETE "suppliers?name=eq.ZQA-DUP-SUP" >/dev/null
 done
