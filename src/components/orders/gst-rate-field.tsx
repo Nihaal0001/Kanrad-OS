@@ -1,6 +1,7 @@
 "use client"
 
 import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
 
 export const GST_RATE_OPTIONS = [
   { value: 18, label: "18% GST" },
@@ -16,15 +17,14 @@ export function GstRateField({ value, onChange }: { value: number; onChange: (v:
   return (
     <div className="space-y-1.5">
       <Label htmlFor="gst_rate">GST on this order</Label>
-      <select
+      <NativeSelect
         id="gst_rate"
-        className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-        value={value}
+                value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       >
         {!known && <option value={value}>{value}% GST</option>}
         {GST_RATE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      </NativeSelect>
       <p className="text-xs text-muted-foreground">
         Item prices are before GST. The invoice adds {value}% on top{value === 0 ? " (none — exempt)" : ""} and keeps this rate even if it changes later.
       </p>

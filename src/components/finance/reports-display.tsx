@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { downloadCSV, downloadExcel } from "@/lib/export"
+import { NativeSelect } from "@/components/ui/native-select"
 
 interface PL {
   revenue: number
@@ -235,25 +236,25 @@ export function ReportsDisplay({ period, mode, pl, gst, receivables, payables }:
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
           <label className="text-sm font-medium text-muted-foreground">Month:</label>
-          <select
+          <NativeSelect
             value={mode === "month" ? currentMonth : ""}
             onChange={handleMonthChange}
-            className={`rounded-md border bg-background px-3 py-1.5 text-sm ${mode === "month" ? "ring-2 ring-primary/40" : "opacity-60"}`}
+            className={`w-auto ${mode === "month" ? "ring-2 ring-primary/40" : "opacity-60"}`}
           >
             {monthOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
 
         <div className="flex items-center gap-2">
           <label className="text-sm font-medium text-muted-foreground">Financial Year:</label>
-          <select
+          <NativeSelect
             value={mode === "fy" ? period.replace("FY ", "") : ""}
             onChange={handleFYChange}
-            className={`rounded-md border bg-background px-3 py-1.5 text-sm ${mode === "fy" ? "ring-2 ring-primary/40" : "opacity-60"}`}
+            className={`w-auto ${mode === "fy" ? "ring-2 ring-primary/40" : "opacity-60"}`}
           >
             {mode !== "fy" && <option value="">— select FY —</option>}
             {fyOptions.map((o) => (
@@ -261,7 +262,7 @@ export function ReportsDisplay({ period, mode, pl, gst, receivables, payables }:
                 {o.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
 

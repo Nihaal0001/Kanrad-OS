@@ -17,6 +17,7 @@ import {
   type PayrollFormData,
 } from "@/lib/validators/hr"
 import { todayIST } from "@/lib/utils"
+import { logAudit } from "@/actions/audit"
 
 // ===== Workers (profiles) =====
 
@@ -165,6 +166,39 @@ export async function getPayrollRegister(month?: string) {
   })
 
   return { month: `${y}-${mm}`, workingDays, rows }
+}
+
+/** Month/year must be a finished calendar month in business (IST) time. */
+function validatePayrollPeriod(year: number, month1: number): string | null {
+  if (!Number.isInteger(year) || !Number.isInteger(month1) || month1 < 1 || month1 > 12 || year < 2020) return "Choose a valid month and year"
+  const [ty, tm] = todayIST().split("-").map(Number)
+  if (year * 12 + month1 >= ty * 12 + tm) return "Payroll can only be generated for a month that has finished"
+  return null
+}
+
+/** Preview only: shows who would get a draft payroll record for the month, and what is skipped. Writes nothing. */
+export async function previewPayroll(year: number, month1: number) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
+  const bad = validatePayrollPeriod(year, month1)
+  if (bad) return { error: bad }
+  return runMonthlyPayroll(year, month1 - 1, { dryRun: true })
+}
+
+/** Confirmed generation for a chosen month (skips workers who already have a record for it). */
+export async function generatePayrollForMonth(year: number, month1: number) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
+  const bad = validatePayrollPeriod(year, month1)
+  if (bad) return { error: bad }
+  const result = await runMonthlyPayroll(year, month1 - 1)
+  if ("error" in result) return result
+  revalidateTag("workers", {})
+  revalidatePath("/hr/payroll")
+  await logAudit({ entityType: "payroll", entityLabel: result.period, action: "created", newValues: { generated: result.count } })
+  return result
 }
 
 /** Manual trigger: generate draft payroll for the previous calendar month. */

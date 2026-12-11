@@ -20,6 +20,7 @@ below is at most **"verified on staging (database/server)"** and still needs the
 | 00098 | `request_dedupe`: `status` (in_progress / completed / failed), stored result, record type + id. |
 | 00099 | Dispatch reversal: `dispatch_reversals`, `reverse_order_dispatch()`, `can_reverse_dispatch()`, history guards, `reverse_dispatch` permission. |
 | 00100 | `reverse_dispatch()` for a single dispatch row (stock dispatched without an order). |
+| 00103 | `create_invoice_atomic()` / `create_payment_atomic()`: invoice+items / payment + idempotency claim + stored result in ONE transaction (no crash window); invoice row locked so racing payments cannot overpay. (00102 is intentionally unused: the payable-reversal draft awaits your approval.) |
 | 00101 | Idempotent catch-up: Cooker purchase-order approval columns that production has but a rebuilt database lacked (it made every Cooker order page fail with "column approval_status does not exist" on staging). No-op on production. |
 
 ## Test evidence (all on staging, both portals unless stated)
@@ -44,8 +45,8 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 1 | Duplicate record after Save | Staging-verified (server) | Per-submission request IDs; `request_dedupe` now records in_progress/completed/failed + created record. Completed retry returns the same record; in-progress retry says "still being saved"; failed retry runs again; stale claim recoverable; two intentional identical entries both saved; same ID in two portals → one each | Browser double-click check; pending-state buttons |
 | 2 | Add Stock no confirmation | Needs browser | Source already has a "Add this stock?" confirmation dialog and a success toast; not reproduced from code | Browser; exact screen if it still fails |
 | 3 | Item Master stale | Code only | Every material mutation revalidates the `materials` tag; user create/role/delete did not refresh worker caches (fixed). Item Master table keeps no copy of its rows | Browser reproduction on staging |
-| 4 | Production slow / no progress | Open | Not investigated | Profile on staging; decision on progress UI |
-| 5 | Referenced material deactivation | Open — decision | Delete is already a soft deactivate (`is_active=false`); there is no guard when stock, open POs or BOMs reference it | Decision (below) |
+| 4 | Production slow / no progress | Open — analysed | `logDailyProduction` makes ~20 sequential round trips; dialog already shows "Saving…". Fix = single DB function (proposal C) | Browser timing + your go-ahead |
+| 5 | Referenced material deactivation | Open — awaiting your approval | Proposed rule table in `docs/QA-PROPOSALS-for-approval.md` (B); behaviour unchanged | Your decision |
 | 6 | Dispatched orders cannot be cancelled | Staging-verified (DB) | `reverse_order_dispatch` + order-page "Reverse dispatch" dialog (reason required, permission-checked). After reversal the order returns to Completed so Cancel works | Browser |
 | 7 | Customer delete silent | Verified earlier on production ZQA fixtures; not re-run on staging | | Re-run on staging |
 | 8 | Date shift 00:00–05:30 IST | Unit-verified | IST helpers; unit tests across zones | Browser midnight check |
@@ -60,7 +61,7 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 17 | Cooker dashboard shows Houseware numbers | Staging-verified | Dashboard isolation e2e PASS; per-portal AI caches unit-tested | Browser; Gemini not called (credits deferred) |
 | 18 | Market Intel aluminium "depleted" | Not reproduced | The word does not exist anywhere in the source | Screenshot of the screen |
 | 19 | Supplier deletable with open payable | Block verified earlier on production ZQA fixtures | | Re-run on staging |
-| 20 | Wrong payable cannot be reversed | **Open** | Invoice reversal (receivables) is built; the payables mirror is not | Decision + build (below) |
+| 20 | Wrong payable cannot be reversed | **Open — awaiting your approval** | Exact accounting/stock effects proposed in `docs/QA-PROPOSALS-for-approval.md` (A). Nothing built or applied | Your decision |
 | 21 | Attendance stale | Code only | Attendance rows are not cached; worker cache now refreshes on user changes | Browser |
 | 22 | Worker list stale | Code only | Same | Browser |
 | 23–26 | Add User, PO creation, leave requests | Verified earlier on production ZQA fixtures | PO creation e2e re-ran on staging in both portals (inside duplicate-submit) | Re-run Add User/leave on staging |
@@ -68,10 +69,10 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 | 28 | Share Portal does nothing | Code only | Native share on phones, clipboard otherwise, always a toast, and a copy-by-hand prompt if the clipboard is blocked | Browser |
 | 29 | Export buttons do nothing | Code + unit test | Downloads now attach the link to the page and delay revoking the file URL (Safari/Firefox dropped them); proper CSV quoting (quotes were backslash-escaped, so Excel broke); formula-injection guard; success/failure toasts | Browser (Chrome, Safari, mobile) |
 | 30 | Order from Photo model | Deferred by owner | Not touched; no credits spent | |
-| 31 | Inconsistent dropdowns | Open | Mix of native `<select>` and Radix Select across forms | Decision on standard |
+| 31 | Inconsistent dropdowns | Code only | New `NativeSelect` styled like the app dropdown (same height, radius, border, focus ring) now used by all 6 native selects (Add Stock, scan-bill, expense filter, reports ×2, payroll dialog, GST field); 39 files use the Radix Select | Browser |
 | 32 | Cooker customers Actions column | Code only | View/Edit actions column (both portals share the page) | Browser |
 | 33 | Role matrix not editable | Not reproduced | The matrix is editable (click a cell, admin only). Cells had no accessible names — labelled, `aria-pressed` added; `reverse_invoice` / `reverse_dispatch` rows added so administrators can grant them | Browser |
-| 34 | Payroll without confirmation | Partly | Eligibility fixed earlier; month/year preview + confirm screen **not built** | Build |
+| 34 | Payroll without confirmation | Code only | Month/year chooser, read-only Preview table (who, days, OT, deductions, bonus, est. net, already-generated count), explicit Confirm; future/current month refused; existing records skipped | Browser; staging action run |
 | 35 | Payroll Role shows permissions | Verified earlier | | — |
 | 36 | GSTIN/address | Code only | Organisation settings now validate GSTIN/PIN/email/phone with plain messages and are admin-only (any signed-in user could previously overwrite them). The values themselves are owner configuration | Owner to enter GSTIN/address |
 | 37 | Office GPS | **Requires owner on-site confirmation** | Set 3 Dec from a Maps pin (12.8154086, 77.6653965, 150 m) | Owner on site |
@@ -95,8 +96,14 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 6. **Payables reversal (20).** Recommended: mirror the invoice design (`reverse_purchase_invoice`, reason, audit, payments first).
 7. **Production release.** 00095–00100 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
 
-## Idempotency — what is atomic and what is not
-All 12 protected create actions still do **claim → write → mark completed** as three round trips (PostgREST has no multi-statement transaction).
+## Upgrade from the 00094 database (done on staging)
+`scripts/staging/upgrade_from_00094.py --yes` wipes STAGING (never production), rebuilds it to the production level (00001–00094 + PO approval), loads legacy-shaped data (invoices, a payment, an old-format `request_dedupe` row, profiles), applies 00095→00103 and compares: invoice, payment, dedupe and profile counts and amounts identical before/after; the legacy dedupe row became `completed`. After the upgrade: post-migration checks 17/17, `tests/db` 13/13, invoice reversal 43/43, dispatch reversal 65/65, atomic creates 36/36.
+
+## Idempotency — update
+Invoice and payment creation now run through 00103 (single transaction, claim + record + stored result). Tested in both portals: 8 concurrent identical requests → one record; retry returns the same record; an error after the invoice insert rolls back the invoice AND the claim (retry then succeeds once); racing payments cannot overpay; another user's or another action's key is refused; same key in both portals → one per portal (36 checks). The other 10 protected creates (orders, POs, expenses, rejections, credit notes, purchase bills/payments, stock transactions, bill-scan confirms) still use the three-step path described below.
+
+## Idempotency — what is atomic and what is not (remaining three-step actions)
+The 10 protected create actions other than invoices/payments still do **claim → write → mark completed** as three round trips (PostgREST has no multi-statement transaction).
 - Crash after claim, before the write: row stays `in_progress`; retries get "still being saved" until 120 s pass, then the next retry runs the write (nothing was written, so no duplicate).
 - Crash after the write committed, before "completed" is stored: same recovery path would write again (a possible duplicate, never a false "saved"). The remedy is a database function doing claim + write + completion in one transaction; intended next for invoice and payment creation. Not yet done.
 - The reversals (invoice, dispatch) ARE single database transactions.

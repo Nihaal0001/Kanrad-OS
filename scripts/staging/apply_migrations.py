@@ -15,12 +15,14 @@ assert REF != PROD and PROD not in env.get("NEXT_PUBLIC_SUPABASE_URL", ""), "ref
 tok = base64.b64decode(subprocess.check_output(["security", "find-generic-password", "-s", "Supabase CLI", "-a", "supabase", "-w"]).decode().strip().replace("go-keyring-base64:", "")).decode()
 
 def query(sql):
-    r = urllib.request.Request(f"https://api.supabase.com/v1/projects/{REF}/database/query",
-                               json.dumps({"query": sql}).encode(), {"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
-    try:
-        return json.load(urllib.request.urlopen(r, timeout=300))
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(e.read().decode()[:600])
+    URL = f"https://api.supabase.com/v1/projects/{REF}/database/query"; TOK = tok; SQL = sql
+    # curl, not urllib: urllib stalls against this endpoint on some networks
+    p = subprocess.run(["curl", "-s", "-m", "300", "-X", "POST", URL, "-H", "Authorization: Bearer " + TOK, "-H", "Content-Type: application/json", "--data-binary", "@-", "-w", "\n%{http_code}"],
+                       input=json.dumps({"query": SQL}).encode(), capture_output=True)
+    body, _, code = p.stdout.decode().rpartition("\n")
+    if code != "201" and code != "200":
+        raise RuntimeError(body[:600] or "curl failed")
+    return json.loads(body) if body else []
 
 def migrations():
     out = []

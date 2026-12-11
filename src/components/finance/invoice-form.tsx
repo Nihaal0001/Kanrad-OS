@@ -207,13 +207,14 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
     const result = await submitOnce("createInvoice", (request_id) => createInvoice({ ...data, request_id }))
     setLoading(false)
 
-    if (result.error) {
-      setError(result.error)
-      toast.error(result.error)
+    if (result.error || !result.data) {
+      const msg = result.error ?? "Could not create the invoice"
+      setError(msg)
+      toast.error(msg)
       return
     }
 
-    toast.success("Invoice created")
+    toast.success(result.alreadySaved ? "Invoice was already saved" : "Invoice created")
     router.push(`/finance/invoices/${result.data.id}`)
   }
 

@@ -50,9 +50,13 @@ class Checker:
         print("PASS" if self.ok else "FAIL", f"({self.n} checks)"); sys.exit(0 if self.ok else 1)
 
 def sql(query):
-    """Staging-only SQL through the Management API (for cleanup that triggers forbid)."""
+    """Staging-only SQL through the Management API (for cleanup that triggers forbid). Uses curl: urllib stalls here."""
     import subprocess, base64
-    tok = base64.b64decode(subprocess.check_output(["security", "find-generic-password", "-s", "Supabase CLI", "-a", "supabase", "-w"]).decode().strip().replace("go-keyring-base64:", "")).decode()
-    r = urllib.request.Request(f"https://api.supabase.com/v1/projects/{STAGING_REF}/database/query", data=json.dumps({"query": query}).encode(),
-                               headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
-    with urllib.request.urlopen(r) as resp: return json.load(resp)
+    TOK = base64.b64decode(subprocess.check_output(["security", "find-generic-password", "-s", "Supabase CLI", "-a", "supabase", "-w"]).decode().strip().replace("go-keyring-base64:", "")).decode()
+    URL = f"https://api.supabase.com/v1/projects/{STAGING_REF}/database/query"
+    p = subprocess.run(["curl", "-s", "-m", "300", "-X", "POST", URL, "-H", "Authorization: Bearer " + TOK, "-H", "Content-Type: application/json", "--data-binary", "@-", "-w", "\n%{http_code}"],
+                       input=json.dumps({"query": query}).encode(), capture_output=True)
+    body, _, code = p.stdout.decode().rpartition("\n")
+    if code != "201" and code != "200":
+        raise RuntimeError(body[:600] or "curl failed")
+    return json.loads(body) if body else []

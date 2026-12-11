@@ -1,0 +1,59 @@
+# Browser checklist — staging Preview, Houseware AND Cookers (record results in the table at the end)
+
+I cannot drive a browser from this environment, so these steps need a person (or a browser-automation tool you give me). Use ONLY `ZQA` data and the staging logins (`zqa.admin@example.invalid`, `zqa.finance@example.invalid` = inventory-manager role, `zqa.worker@example.invalid`; password in the gitignored `.env.staging` as `QA_PASSWORD` — never paste it into screenshots, chat or tickets).
+
+## 0. Isolation gate — do this first; STOP if any item fails
+1. Open `<preview>/api/health/config` → expect `"supabaseProjectRef":"ntdalkznmbslsckaqzvr"`, `"vercelEnv":"preview"`, `"expectedRefConfigured":true`, `"externalServices":"blocked"`.
+2. Open DevTools → Network, tick "Preserve log", sign in as zqa.admin. Filter `supabase`. Every request host must be `ntdalkznmbslsckaqzvr.supabase.co`. Any other host (especially `bdskmkfubdmmzvntzzgu`) = stop and report.
+3. Repeat the filter after opening `/cookers` and after one save in each portal. Export the HAR with cookies/headers removed if you want to share it.
+4. Settings page "Database → Project Ref" must show the staging ref.
+
+## 1. Data
+Run `python3 tests/staging/seed_zqa.py` first (re-seeds `ZQA-SEED` rows in both portals).
+
+## 2. Steps per finding (do each in Houseware, then in Cookers via `/cookers`)
+| # | Steps | Pass when |
+|---|---|---|
+| 1 | Create a PO/invoice/payment: double-click Save quickly; then create two identical ones deliberately | double-click → one record, button disabled+spinner; two deliberate → two records |
+| 2 | Inventory → Add Stock for a ZQA material, confirm | confirmation dialog appears before saving AND a success message/redirect after |
+| 3 | Item Master → add a material, then edit one, then deactivate one | list reflects each change without a manual reload |
+| 4 | Production → log a day's production on a costed order; time it | "Saving…" shown; note seconds taken (target < 5 s; see proposal C) |
+| 5 | Item Master → delete a material that has stock | current behaviour recorded (rule pending your approval) |
+| 6 | Open `ZQA-SEED Dispatched with stock movement` → Reverse dispatch with reason | blocked naming its invoice; reverse that invoice first, then reverse dispatch → stock restored once; order Completed; Cancel Order now works |
+| 7 | Customers → delete a customer with an unpaid invoice | clear refusal message |
+| 8 | Between 00:00 and 05:30 IST (or change device time) create an order/attendance | date shown is the IST date |
+| 9 | Create an item at ₹425.30 | shows ₹425.30, not ₹425 |
+| 10 | New order → GST field visible (default 18%); set 0% on another; create invoice from each | invoice rate matches the order; 0% shows no GST |
+| 11 | Cookers → Add material with no categories | inline "Add category" appears and works |
+| 12 | Purchase bill form: leave invoice number empty | record exactly which screen refuses (not reproduced so far) |
+| 13 | Order without costing → look at Confirm | button visible, disabled, reason shown |
+| 14 | Supplier form: type `abc@` and press Save | visible "valid email" message |
+| 15 | Tab through each page; with VoiceOver/keyboard check icon buttons | every icon button announces a name |
+| 16 | Warehouse page | "1 item", "0 units" pluralised correctly |
+| 17 | Open both dashboards one after the other, refresh both | no Houseware numbers in Cookers or vice versa; AI box (blocked on Preview) shows a clear "not available" state |
+| 18 | Market Intel → aluminium row/card | note any "depleted" wording and where (screenshot) |
+| 19 | Suppliers → delete one with an unpaid bill | refusal message |
+| 20 | Payables → try to reverse a bill | pending approval of proposal A |
+| 21 | HR → Attendance: mark a worker, then Mark all present | counts update immediately, no reload |
+| 22 | HR → add workers, then remove one | list updates immediately on both Attendance and Payroll |
+| 23 | Users → add a user (use a `@example.invalid` address) | user appears, correct portal only |
+| 24/25 | Purchase order → create with 2 lines | saved, total correct, number KH-/KHCO- |
+| 26 | HR → Leaves → new leave request | saved and visible; notification created |
+| 27 | Rejections → approve one as Loss | Total Loss card updates; second approval refused |
+| 28 | Order detail → Share Portal | toast "Portal link copied" (or share sheet on phone); paste to confirm link opens the portal |
+| 29 | Each page with Export (CSV and Excel) in Chrome, Safari, phone | file downloads; opens in Excel with correct quotes |
+| 30 | Order from Photo | NOT TESTED — deferred, needs API credits |
+| 31 | Open Add Stock, Payroll dialog, Reports, Expenses filter | all dropdowns look and behave alike |
+| 32 | Cookers → Customers | Actions column with View/Edit |
+| 33 | Users → role matrix (as admin) | cells toggle; screen reader announces "granted / not granted"; `Action: reverse an invoice/dispatch` rows present |
+| 34 | HR → Payroll → Generate Payroll | month/year chooser, Preview table, Confirm; future month refused; second run skips existing |
+| 35 | Payroll list | Role column shows Operator/Helper or blank, never permission names |
+| 36 | Settings → Organisation: bad GSTIN `123`, PIN `12` | plain error; valid values save; non-admin cannot save |
+| 37 | On site at the factory with the owner | requires owner on-site confirmation |
+| 38 | Scan Bill with a bill addressed to Kanrad | side detected by GSTIN; needs Gemini key — NOT TESTED until keys are provided |
+| R1 | Invoice detail (unpaid) → Reverse invoice with reason | status Cancelled, banner with reason; not in receivables/revenue |
+| R2 | Invoice with a payment | Reverse button absent; API refuses with "reverse the payments first" |
+
+## 3. Results table (copy per portal)
+| # | Houseware | Cookers | Evidence (screenshot name / HAR line) | Notes |
+|---|---|---|---|---|

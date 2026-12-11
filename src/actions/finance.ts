@@ -16,7 +16,8 @@ import {
 import { logAudit } from "@/actions/audit"
 import { effectiveCostPerUnit } from "@/lib/costing"
 import { getMaterialsForOrders } from "@/actions/inventory"
-import { withRequestId, type WithRequestId } from "@/lib/idempotency"
+import { type WithRequestId } from "@/lib/idempotency"
+import { isRequestId, requestKey } from "@/lib/request-key"
 
 // ===== Invoices =====
 
@@ -94,10 +95,13 @@ export async function getInvoice(id: string) {
 }
 
 export async function createInvoice(formData: InvoiceFormData & WithRequestId) {
-  return withRequestId("createInvoice", formData, (formData) => createInvoiceImpl(formData as InvoiceFormData))
+  const { request_id, ...rest } = formData
+  return createInvoiceImpl(rest as InvoiceFormData, request_id)
 }
 
-async function createInvoiceImpl(formData: InvoiceFormData) {
+/** Invoice + line items + idempotency record are written by ONE database function (one transaction):
+ *  a crash can never leave a saved invoice without its claim, or a claim without the invoice. */
+async function createInvoiceImpl(formData: InvoiceFormData, requestId?: string): Promise<Created<{ id: string; invoice_number: string }>> {
   const validated = invoiceSchema.parse(formData)
   const supabase = await createClient()
 
@@ -115,10 +119,9 @@ async function createInvoiceImpl(formData: InvoiceFormData) {
     if (ord?.payment_terms != null) dueDate = addDaysISO(validated.issue_date, ord.payment_terms)
   }
 
-  // Insert invoice
-  const { data: invoice, error: invErr } = await supabase
-    .from("invoices")
-    .insert({
+  const { data: out, error } = await supabase.rpc("create_invoice_atomic", {
+    p_key: isRequestId(requestId) ? requestKey(user.id, "createInvoice", requestId) : null,
+    p_invoice: {
       order_id: validated.order_id || null,
       customer_id: validated.customer_id || null,
       customer_name: validated.customer_name,
@@ -131,31 +134,23 @@ async function createInvoiceImpl(formData: InvoiceFormData) {
       issue_date: validated.issue_date,
       due_date: dueDate,
       notes: validated.notes || null,
-    })
-    .select()
-    .single()
-
-  if (invErr) return { error: invErr.message }
-
-  // Insert items
-  const items = validated.items.map((item) => ({
-    invoice_id: invoice.id,
-    description: item.description,
-    quantity: item.quantity,
-    unit_price: item.unit_price,
-    hsn_code: item.hsn_code || null,
-  }))
-
-  const { error: itemsErr } = await supabase.from("invoice_items").insert(items)
-  if (itemsErr) return { error: itemsErr.message }
+    },
+    p_items: validated.items.map((item) => ({
+      description: item.description, quantity: item.quantity, unit_price: item.unit_price, hsn_code: item.hsn_code || null,
+    })),
+  })
+  if (error) return { error: friendlyInvoiceError(error) }
+  const result = out as { data: { id: string; invoice_number: string }; alreadySaved?: boolean }
 
   revalidateTag("invoices", {})
   revalidateTag("orders", {})
   revalidateTag("finance", {})
   revalidatePath("/finance/invoices")
-  await logAudit({ entityType: "invoice", entityId: invoice.id, entityLabel: invoice.invoice_number, action: "created" })
-  return { data: invoice }
+  if (!result.alreadySaved) await logAudit({ entityType: "invoice", entityId: result.data.id, entityLabel: result.data.invoice_number, action: "created" })
+  return { data: result.data, alreadySaved: result.alreadySaved }
 }
+
+type Created<T> = { data: T; alreadySaved?: boolean; error?: undefined } | { error: string; data?: undefined; alreadySaved?: undefined }
 
 /** The database raises plain-language messages (P0001) for business-rule refusals; pass those through. */
 function friendlyInvoiceError(error: { code?: string; message: string }) {
@@ -366,10 +361,13 @@ export const getPayments = unstable_cache(
 )
 
 export async function createPayment(formData: PaymentFormData & WithRequestId) {
-  return withRequestId("createPayment", formData, (formData) => createPaymentImpl(formData as PaymentFormData))
+  const { request_id, ...rest } = formData
+  return createPaymentImpl(rest as PaymentFormData, request_id)
 }
 
-async function createPaymentImpl(formData: PaymentFormData) {
+/** Payment + idempotency record in one database transaction; the invoice row is locked while the balance is checked,
+ *  so two payments racing for the same balance cannot both succeed. */
+async function createPaymentImpl(formData: PaymentFormData, requestId?: string): Promise<Created<{ id: string }>> {
   const parsed = paymentSchema.safeParse(formData)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid payment" }
   const validated = parsed.data
@@ -378,34 +376,19 @@ async function createPaymentImpl(formData: PaymentFormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  // Reject payments larger than what is still owed (or against a cancelled invoice).
-  const { data: inv } = await supabase
-    .from("invoices")
-    .select("total_amount, amount_paid, status")
-    .eq("id", validated.invoice_id)
-    .single()
-  if (!inv) return { error: "Invoice not found" }
-  if (inv.status === "cancelled") return { error: "This invoice is cancelled." }
-  const owed = Math.round((Number(inv.total_amount) - Number(inv.amount_paid)) * 100) / 100
-  if (owed <= 0) return { error: "Nothing is due on this invoice (balance is ₹0.00) — check that it has line items." }
-  if (validated.amount > owed + 0.005) {
-    return { error: `Payment exceeds the balance due (₹${owed.toFixed(2)}).` }
-  }
-
-  const { data, error } = await supabase
-    .from("payments")
-    .insert({
+  const { data: out, error } = await supabase.rpc("create_payment_atomic", {
+    p_key: isRequestId(requestId) ? requestKey(user.id, "createPayment", requestId) : null,
+    p_payment: {
       invoice_id: validated.invoice_id,
       amount: validated.amount,
       method: validated.method,
       reference: validated.reference || null,
       payment_date: validated.payment_date,
       notes: validated.notes || null,
-    })
-    .select()
-    .single()
-
-  if (error) return { error: error.message }
+    },
+  })
+  if (error) return { error: friendlyInvoiceError(error) }
+  const result = out as { data: { id: string }; alreadySaved?: boolean }
 
   revalidateTag("payments", {})
   revalidateTag("invoices", {})
@@ -416,8 +399,8 @@ async function createPaymentImpl(formData: PaymentFormData) {
   revalidatePath("/finance/cash-flow")
   revalidatePath("/finance")
   revalidatePath("/history")
-  await logAudit({ entityType: "payment", entityId: data.id, action: "created", newValues: { amount: validated.amount, method: validated.method, invoice_id: validated.invoice_id } })
-  return { data }
+  if (!result.alreadySaved) await logAudit({ entityType: "payment", entityId: result.data.id, action: "created", newValues: { amount: validated.amount, method: validated.method, invoice_id: validated.invoice_id } })
+  return { data: result.data, alreadySaved: result.alreadySaved }
 }
 
 export async function deletePayment(id: string) {

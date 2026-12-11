@@ -26,10 +26,16 @@ export { workingDaysInMonth }
  * payroll record for that period, so it never overwrites manual edits. No
  * auth — callers gate it.
  */
+export interface PayrollPreviewRow {
+  worker_id: string; name: string; days_present: number; working_days: number
+  overtime_hours: number; deductions: number; bonus: number; tea_allowance: number; base_pay: number; est_net: number
+}
+
 export async function runMonthlyPayroll(
   year: number,
-  month0: number
-): Promise<{ count: number; period: string } | { error: string }> {
+  month0: number,
+  opts: { dryRun?: boolean } = {}
+): Promise<{ count: number; period: string; preview?: PayrollPreviewRow[]; alreadyGenerated?: number } | { error: string }> {
   const admin = createAdminClient()
   const mm = String(month0 + 1).padStart(2, "0")
   const lastDay = new Date(year, month0 + 1, 0).getDate()
@@ -38,7 +44,7 @@ export async function runMonthlyPayroll(
   const workingDays = workingDaysInMonth(year, month0)
 
   const [{ data: workers }, { data: existing }] = await Promise.all([
-    admin.from("profiles").select("id, role, monthly_salary, tea_allowance, gender").eq("is_active", true),
+    admin.from("profiles").select("id, full_name, role, monthly_salary, tea_allowance, gender").eq("is_active", true),
     admin.from("payroll").select("worker_id").eq("period_start", periodStart).eq("period_end", periodEnd),
   ])
 
@@ -104,7 +110,20 @@ export async function runMonthlyPayroll(
     })
 
   const period = `${periodStart} → ${periodEnd}`
-  if (rows.length === 0) return { count: 0, period }
+  if (opts.dryRun) {
+    const names = new Map((workers ?? []).map((w) => [w.id, w.full_name as string]))
+    const preview: PayrollPreviewRow[] = rows.map((r) => {
+      const base = Math.round(r.daily_wage * r.days_present * 100) / 100
+      const ot = Math.round(r.overtime_hours * r.overtime_rate * 100) / 100
+      return {
+        worker_id: r.worker_id, name: names.get(r.worker_id) ?? "—", days_present: r.days_present, working_days: r.working_days,
+        overtime_hours: r.overtime_hours, deductions: r.deductions, bonus: r.bonus, tea_allowance: Number(r.tea_allowance),
+        base_pay: base, est_net: Math.round((base + ot + r.bonus + Number(r.tea_allowance) - r.deductions) * 100) / 100,
+      }
+    })
+    return { count: rows.length, period, preview, alreadyGenerated: alreadyDone.size }
+  }
+  if (rows.length === 0) return { count: 0, period, alreadyGenerated: alreadyDone.size }
   const { error } = await admin.from("payroll").insert(rows)
   if (error) return { error: error.message }
   return { count: rows.length, period }
