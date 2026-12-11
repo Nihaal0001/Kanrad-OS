@@ -1,8 +1,7 @@
 # QA report 10 Dec 2026 — fix tracking (updated 11 Dec 2026, branch `qa/2026-12-10-batch-3`)
 
-**Nothing here is marked "fixed".** The rule for this report is: fixed = browser behaviour AND database behaviour verified.
-No browser session has been run yet (the staging Preview is behind Vercel sign-in and I cannot drive a browser), so every row
-below is at most **"verified on staging (database/server)"** and still needs the browser checklist.
+The release rule is: fixed = browser behaviour AND database behaviour verified. A partial signed-in staging
+browser session verified findings 4, 5, 14 and 20 as described below; the full browser checklist remains open.
 
 ## Environments
 - Production Supabase `bdskmkfubdmmzvntzzgu` (Kanrad ERP) — untouched since migration 00094. **No migration from this branch has been applied to it.**
@@ -26,6 +25,7 @@ below is at most **"verified on staging (database/server)"** and still needs the
 | 00106 | Serialises PO / order / shipment / credit-note number generation with an advisory lock. **New bug found by the e2e rerun:** these numbers were `COUNT(*)+1`, so simultaneous creates collided on the unique number and one failed (10 simultaneous inserts: only 4–7 succeeded). Pre-existing; not introduced by this branch. After the fix 10 of 10 succeed in both portals. Invoice numbers were not affected. |
 | 00105 | `log_production_atomic()` (finding 4): the whole daily-production write in one transaction. Staging only; equivalence-tested against the previous logic. |
 | 00101 | Idempotent catch-up: Cooker purchase-order approval columns that production has but a rebuilt database lacked (it made every Cooker order page fail with "column approval_status does not exist" on staging). No-op on production. |
+| 00107 | Pins `public.handle_new_auth_user()` to the `pg_catalog` search path. Drafted locally; **not yet applied to staging or production** because this session cannot access the saved Supabase CLI credential. |
 
 ## Test evidence (all on staging, both portals unless stated)
 | Suite | Result |
@@ -108,7 +108,7 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 4. **Material deactivation (5).** DECIDED and built: block on open POs and active BOMs, warn on stock.
 5. **GST pricing (10).** Built per your earlier decision: item prices are before GST, default 18%, 0% = exempt, rate snapshot on the invoice. Confirm that is how prices are quoted to customers.
 6. **Payables reversal (20).** DECIDED Option 1 and built. Option 2 (reverse bill-created stock) deferred.
-7. **Production release.** 00095–00106 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
+7. **Production release.** 00095–00107 must be applied to production in order, after approval and staging verification of 00107, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
 
 ## Upgrade from the 00094 database (done on staging)
 `scripts/staging/upgrade_from_00094.py --yes` wipes STAGING (never production), rebuilds it to the production level (00001–00094 + PO approval), loads legacy-shaped data (invoices, a payment, an old-format `request_dedupe` row, profiles), applies 00095→00103 and compares: invoice, payment, dedupe and profile counts and amounts identical before/after; the legacy dedupe row became `completed`. After the upgrade: post-migration checks 17/17, `tests/db` 13/13, invoice reversal 43/43, dispatch reversal 65/65, atomic creates 36/36.
@@ -144,7 +144,7 @@ Staging: workflow tests create and delete their own `ZQA…` rows; three staging
 
 
 ## Browser checklist — status
-NOT RUN by me: this session has no browser tool and the Preview is behind Vercel SSO. `docs/QA-BROWSER-CHECKLIST.md` is ready (isolation gate first: `/api/health/config` must show staging ref, `vercelEnv: preview`, `externalServices: blocked`, and Network requests only to the staging host; stop before any write if either fails). Steps for findings 4, 5 and 20 reflect the approved designs. No finding is counted fixed until it is run.
+Partially run on the signed-in staging Preview (findings 4, 5, 14 and 20; see evidence below). The rest of `docs/QA-BROWSER-CHECKLIST.md` remains pending. The isolation gate passed, with the Network-host limitation recorded below.
 
 ## Browser evidence — staging Preview (11 Dec 2026, partial; recorded from the signed-in Safari run; full results in `docs/QA-BROWSER-CHECKLIST.md`)
 **Isolation gate: PASS (read in signed-in Safari on the PR #2 alias and the immutable deployment URL).** `/api/health/config` → `supabaseProjectRef: ntdalkznmbslsckaqzvr`, `vercelEnv: preview`, `expectedRefConfigured: true`, `externalServices: blocked`. QA admin signed in on the deployed Preview (dashboard greeted ZQA); Settings → Database shows the staging ref. No production writes.

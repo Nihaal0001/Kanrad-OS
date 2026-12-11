@@ -1,11 +1,9 @@
 "use client"
 
 import Link from "@/components/portal/link"
-import { useTransition } from "react"
-import { Bell, Moon, Search, Sun } from "lucide-react"
+import { Bell, Check, ChevronDown, Moon, Search, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
-import { useRouter } from "@/lib/portal/navigation"
 import { usePortal, usePortalHref } from "@/components/portal/portal-context"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -13,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -49,17 +48,51 @@ function getInitials(name: string) {
     .toUpperCase()
 }
 
+function SectionSwitcher() {
+  const portal = usePortal()
+  const currentSection = portal === "cooker" ? "Cookers" : "Houseware"
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          className="h-10 shrink-0 gap-2 rounded-lg border-border/70 bg-background/70 px-3 text-left"
+          aria-label={`Current section: ${currentSection}. Change section`}
+        >
+          <span className="flex flex-col items-start leading-tight">
+            <span className="text-[10px] text-muted-foreground">Section</span>
+            <span className="text-xs font-semibold text-foreground">{currentSection}</span>
+          </span>
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-48">
+        <DropdownMenuLabel>Change section</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {(["Houseware", "Cookers"] as const).map((section) => (
+          <DropdownMenuItem key={section} asChild>
+            {/* A full page load is required when moving between portal schemas. */}
+            <a href={section === "Cookers" ? "/cookers" : "/"} aria-current={currentSection === section ? "page" : undefined}>
+              <span className="flex-1">{section}</span>
+              {currentSection === section && <Check className="h-4 w-4" aria-hidden="true" />}
+            </a>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function UserMenu({
   userProfile,
   nextThemeLabel,
   setTheme,
-  startTransition,
   size,
 }: {
   userProfile: UserProfile
   nextThemeLabel: string
   setTheme: (theme: string) => void
-  startTransition: (fn: () => void) => void
   size: "sm" | "lg"
 }) {
   const portal = usePortal()
@@ -123,26 +156,28 @@ function UserMenu({
 
 export function Topbar({ onMenuClick, onSearchClick, unreadCount = 0, userProfile }: TopbarProps) {
   const { theme, setTheme } = useTheme()
-  const [, startTransition] = useTransition()
   const nextThemeLabel = theme === "dark" ? "Light Mode" : "Dark Mode"
   void onMenuClick
 
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-card px-4 py-3 lg:px-6 lg:py-0">
-      <div className="hidden h-16 items-center justify-between lg:flex">
-        <Button
-          variant="outline"
-          className="h-9 w-64 items-center justify-between gap-2 rounded-lg px-3 text-sm text-muted-foreground"
-          onClick={onSearchClick}
-        >
-          <div className="flex items-center gap-2">
-            <Search className="h-3.5 w-3.5" />
-            <span>Search…</span>
-          </div>
-          <kbd className="pointer-events-none hidden h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:flex">
-            ⌘K
-          </kbd>
-        </Button>
+      <div className="hidden h-16 items-center justify-between gap-4 lg:flex">
+        <div className="flex items-center gap-3">
+          <SectionSwitcher />
+          <Button
+            variant="outline"
+            className="h-9 w-64 items-center justify-between gap-2 rounded-lg px-3 text-sm text-muted-foreground"
+            onClick={onSearchClick}
+          >
+            <div className="flex items-center gap-2">
+              <Search className="h-3.5 w-3.5" />
+              <span>Search…</span>
+            </div>
+            <kbd className="pointer-events-none hidden h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:flex">
+              ⌘K
+            </kbd>
+          </Button>
+        </div>
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
@@ -171,37 +206,40 @@ export function Topbar({ onMenuClick, onSearchClick, unreadCount = 0, userProfil
             </Link>
           </Button>
 
-          <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} startTransition={startTransition} size="sm" />
+          <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} size="sm" />
         </div>
       </div>
 
-      <div className="flex items-center gap-3 lg:hidden">
-        <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} startTransition={startTransition} size="lg" />
-
+      <div className="flex flex-col gap-2 lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <SectionSwitcher />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative h-10 w-10 shrink-0 rounded-full border border-border/70 bg-background/70 backdrop-blur-sm"
+              aria-label="Notifications"
+              asChild
+            >
+              <Link href="/notifications">
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
+              </Link>
+            </Button>
+            <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} size="lg" />
+          </div>
+        </div>
         <Button
           variant="outline"
-          className="h-10 flex-1 items-center justify-center gap-2 rounded-full border-border/70 bg-background/70 px-4 text-sm text-muted-foreground backdrop-blur-sm"
+          className="h-9 w-full items-center justify-center gap-2 rounded-full border-border/70 bg-background/70 text-sm text-muted-foreground backdrop-blur-sm"
           onClick={onSearchClick}
         >
           <Search className="h-4 w-4" />
           <span>Search</span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative h-10 w-10 shrink-0 rounded-full border border-border/70 bg-background/70 backdrop-blur-sm"
-          aria-label="Notifications"
-          asChild
-        >
-          <Link href="/notifications">
-            <Bell className="h-4 w-4" />
-            {unreadCount > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </Link>
         </Button>
       </div>
     </header>

@@ -9,6 +9,7 @@ C.check("RLS enabled on every public/cooker table", not no_rls, no_rls)
 definer = sql("""select n.nspname s, p.proname f, p.proconfig::text cfg from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname in ('public','cooker') and p.prosecdef and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) x where x like 'search_path=%')) order by 1,2""")
 print("   info SECURITY DEFINER functions without a fixed search_path:", [f"{r['s']}.{r['f']}" for r in definer])
+C.check("auth signup trigger pins search_path", not [r for r in definer if r["s"] == "public" and r["f"] == "handle_new_auth_user"], definer)
 new_fns = ["reverse_invoice", "can_reverse_invoice", "reverse_order_dispatch", "reverse_dispatch", "can_reverse_dispatch", "_reverse_dispatch_row"]
 C.check("new SECURITY DEFINER functions all pin search_path", not [r for r in definer if r["f"] in new_fns], definer)
 for fn, args in (("reverse_invoice", "uuid,text"), ("can_reverse_invoice", ""), ("reverse_order_dispatch", "uuid,text"), ("reverse_dispatch", "uuid,text"), ("can_reverse_dispatch", "")):
