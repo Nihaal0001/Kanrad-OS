@@ -6,7 +6,7 @@ below is at most **"verified on staging (database/server)"** and still needs the
 
 ## Environments
 - Production Supabase `bdskmkfubdmmzvntzzgu` (Kanrad ERP) — untouched since migration 00094. **No migration from this branch has been applied to it.**
-- QA Supabase `ntdalkznmbslsckaqzvr` (Kanrad ERP Staging) — exists (the earlier "no staging" statement is obsolete). Complete history 00001–00100 applied from an empty database.
+- QA Supabase `ntdalkznmbslsckaqzvr` (Kanrad ERP Staging) — exists (the earlier "no staging" statement is obsolete). Complete history 00001–00101 applied from an empty database. Staging also needed the `cooker` schema added to the exposed API schemas (dashboard/Management API setting, not a migration) — a production setting that was missing there.
 - Local runs against staging only: `.env.staging` (gitignored). E2E scripts refuse the production ref.
 - Vercel Preview → staging, Production → production (set by the owner). Code now fails closed: `EXPECTED_SUPABASE_PROJECT_REF` (set per Vercel scope) makes any other project throw; `/api/health/config` reports the project ref, Vercel env and whether external services are blocked.
 - Preview-safe third parties: `EXTERNAL_SERVICES` gate (`src/lib/external-services.ts`). On a Vercel **Preview** deployment Resend, Gemini, Sarvam and the metals API are not called (no keys are read) unless `EXTERNAL_SERVICES=on` is set for that scope. Production is unchanged.
@@ -20,6 +20,7 @@ below is at most **"verified on staging (database/server)"** and still needs the
 | 00098 | `request_dedupe`: `status` (in_progress / completed / failed), stored result, record type + id. |
 | 00099 | Dispatch reversal: `dispatch_reversals`, `reverse_order_dispatch()`, `can_reverse_dispatch()`, history guards, `reverse_dispatch` permission. |
 | 00100 | `reverse_dispatch()` for a single dispatch row (stock dispatched without an order). |
+| 00101 | Idempotent catch-up: Cooker purchase-order approval columns that production has but a rebuilt database lacked (it made every Cooker order page fail with "column approval_status does not exist" on staging). No-op on production. |
 
 ## Test evidence (all on staging, both portals unless stated)
 | Suite | Result |
@@ -110,6 +111,12 @@ All 12 protected create actions still do **claim → write → mark completed** 
 | Resend | Recipient email, subject and body (PO emails, notifications, PDFs) | Blocked on Preview |
 | Metals price API | Nothing about Kanrad (price lookup only) | Blocked on Preview |
 Not all business data stays solely in Supabase. No integration was disabled or changed on production.
+
+## Staging fixtures for the browser checklist
+`python3 tests/staging/seed_zqa.py` seeds (idempotent, both portals): customer/supplier, two materials (one below minimum), a taxable 18% and an exempt 0% order, an unpaid and a paid invoice (with payment), a dispatch that reduced stock (with its invoice), a dispatched order that moved no stock, and a dispatched order with a recorded shipment (reversal must be blocked). `--wipe` removes them. Seeded on staging on 11 Dec.
+
+## Remaining production-vs-repo drift (read-only comparison of every table/column/policy)
+Tables and columns now match production exactly except what this branch adds. 32 `cooker` policy rows differ only by name (production `allow all …` vs repo `…_authenticated` / `…_finance_admin`); the restrictive membership policy gates both. Recommend a reviewed reconciliation migration before the next production release.
 
 ## QA test remnants (ZQA)
 Staging: workflow tests create and delete their own `ZQA…` rows; three staging-only logins exist (`zqa.admin@`, `zqa.finance@` (an inventory-manager role), `zqa.worker@` at `example.invalid`) — created without invitation email. Production: QA login `zzqa.test@example.com` still exists in Auth and was **not** touched; a reviewed dry-run + cleanup script is still to be written.
