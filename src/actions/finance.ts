@@ -157,6 +157,32 @@ async function createInvoiceImpl(formData: InvoiceFormData) {
   return { data: invoice }
 }
 
+/** The database raises plain-language messages (P0001) for business-rule refusals; pass those through. */
+function friendlyInvoiceError(error: { code?: string; message: string }) {
+  return error.code === "P0001" ? error.message : "Could not update the invoice. Please try again."
+}
+
+export async function canReverseInvoice(): Promise<boolean> {
+  const supabase = await createClient()
+  const { data } = await supabase.rpc("can_reverse_invoice")
+  return data === true
+}
+
+export async function reverseInvoice(id: string, reason: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
+
+  const { data, error } = await supabase.rpc("reverse_invoice", { p_invoice_id: id, p_reason: reason })
+  if (error) return { error: friendlyInvoiceError(error) }
+
+  revalidateTag("finance", {})
+  revalidateTag("invoices", {})
+  for (const path of ["/finance/invoices", `/finance/invoices/${id}`, "/finance/receivables", "/finance/journal", "/finance/ledger", "/finance/trial-balance", "/finance/reports", "/finance", "/"]) revalidatePath(path)
+  await logAudit({ entityType: "invoice", entityId: id, action: "reversed", newValues: { reason } })
+  return { success: true as const, invoiceNumber: (data as { invoice_number?: string } | null)?.invoice_number }
+}
+
 const VALID_INVOICE_STATUSES = ["draft", "sent", "paid", "partially_paid", "overdue", "cancelled"] as const
 
 export async function updateInvoiceStatus(id: string, status: string) {
@@ -174,7 +200,7 @@ export async function updateInvoiceStatus(id: string, status: string) {
     .update({ status, updated_at: new Date().toISOString() })
     .eq("id", id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: friendlyInvoiceError(error) }
 
   revalidateTag("finance", {})
   revalidatePath("/finance/invoices")
@@ -196,6 +222,10 @@ export async function deleteInvoice(id: string) {
     .single()
 
   if (invoiceError || !invoice) return { error: invoiceError?.message ?? "Invoice not found" }
+
+  if (invoice.status !== "draft") {
+    return { error: "A posted invoice cannot be deleted. Use Reverse invoice (reason required) so the record and its audit trail are kept." }
+  }
 
   if (invoice.status === "paid") {
     const { data: profile, error: profileError } = await supabase

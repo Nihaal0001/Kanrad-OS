@@ -33,6 +33,8 @@ export type Order = {
   source_photo_hash?: string | null
   /** Credit days for this order's invoice */
   payment_terms?: number
+  /** GST % added on top of line prices when this order is invoiced (0 = exempt) */
+  gst_rate?: number | null
   created_at: string
   updated_at: string
 }
@@ -168,7 +170,7 @@ export type PurchaseOrder = {
   supplier_name: string
   supplier_contact: string | null
   status: "draft" | "sent" | "partial" | "received" | "cancelled"
-  approval_status: "pending_approval" | "approved" | "rejected"
+  approval_status: "pending_approval" | "approved" | "rejected" | "reversed"
   approved_by: string | null
   approved_at: string | null
   approval_notes: string | null
@@ -329,6 +331,10 @@ export type Invoice = {
   issue_date: string
   due_date: string | null
   notes: string | null
+  /** Set only by reverse_invoice(): when, by whom (auth user) and why the invoice was reversed */
+  reversed_at?: string | null
+  reversed_by?: string | null
+  reversal_reason?: string | null
   created_at: string
   updated_at: string
 }
@@ -428,7 +434,7 @@ export type Leave = {
   to_date: string
   days: number
   reason: string | null
-  status: "pending" | "approved" | "rejected"
+  status: "pending" | "approved" | "rejected" | "reversed"
   approved_by: string | null
   rejection_reason: string | null
   created_at: string
@@ -532,7 +538,7 @@ export type AuditLog = {
   entity_type: string
   entity_id: string | null
   entity_label: string | null
-  action: "created" | "updated" | "deleted" | "status_changed" | "approved" | "rejected"
+  action: "created" | "updated" | "deleted" | "status_changed" | "approved" | "rejected" | "reversed"
   old_values: Record<string, unknown> | null
   new_values: Record<string, unknown> | null
   changed_by: string | null

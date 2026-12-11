@@ -2,7 +2,8 @@ import { notFound } from "next/navigation"
 import Link from "@/components/portal/link"
 import { ArrowLeft, Plus } from "lucide-react"
 
-import { getInvoice, updateInvoiceStatus } from "@/actions/finance"
+import { canReverseInvoice, getInvoice, updateInvoiceStatus } from "@/actions/finance"
+import { ReverseInvoiceButton } from "@/components/finance/reverse-invoice-button"
 import { getCreditNotes } from "@/actions/credit-notes"
 import { createClient } from "@/lib/supabase/server"
 import { PageHeader } from "@/components/shared/page-header"
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import { cn } from "@/lib/utils"
+import { cn, formatDate } from "@/lib/utils"
 import { SubmitButton } from "@/components/shared/submit-button"
 
 const STATUS_STYLES: Record<string, string> = {
@@ -49,6 +50,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
     ? await supabase.from("profiles").select("role").eq("auth_id", user.id).maybeSingle()
     : { data: null }
   const canDeletePaid = profile?.role === "admin"
+  const canReverse = await canReverseInvoice()
 
   let invoice
   try {
@@ -102,7 +104,11 @@ export default async function InvoiceDetailPage({ params }: Props) {
             />
           )}
 
-          {invoice.status !== "cancelled" && invoice.status !== "paid" && (
+          {invoice.status !== "draft" && invoice.status !== "cancelled" && !invoice.reversed_at && (invoice.amount_paid ?? 0) === 0 && canReverse && (
+            <ReverseInvoiceButton invoiceId={id} invoiceNumber={invoice.invoice_number} />
+          )}
+
+          {invoice.status === "draft" && (
             <form action={cancelInvoice}>
               <SubmitButton
                 type="submit"
@@ -119,6 +125,13 @@ export default async function InvoiceDetailPage({ params }: Props) {
           <InvoiceActions invoiceId={id} status={invoice.status} redirectAfterDelete canDeletePaid={canDeletePaid} />
         </div>
       </PageHeader>
+
+      {invoice.reversed_at && (
+        <div role="status" className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          <p className="font-medium text-destructive">Reversed on {formatDate(invoice.reversed_at)}</p>
+          <p className="text-muted-foreground">Reason: {invoice.reversal_reason}</p>
+        </div>
+      )}
 
       <Button variant="ghost" size="sm" asChild className="mb-6 -mt-4">
         <Link href="/finance/invoices">

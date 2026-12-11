@@ -16,9 +16,9 @@ const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"])
 const MAX_BYTES = 4 * 1024 * 1024 // Vercel request-body ceiling is 4.5MB
 
 /** Names that mean "us" on a bill, used to tell a purchase from a sale. */
-function ownNames() {
+function ownNames(orgName?: string) {
   const extra = (process.env.OWN_COMPANY_NAMES ?? "").split(",").map((s) => s.trim()).filter(Boolean)
-  return ["kanrad", ...extra]
+  return ["kanrad", ...extra, ...(orgName ? [orgName] : [])]
 }
 
 export async function POST(req: Request) {
@@ -80,7 +80,13 @@ export async function POST(req: Request) {
     pieceWeightKg: isCircleMaterial(m as CircleCostable) ? circleWeightFor(m as CircleCostable) : null,
   }))
 
-  const direction = detectDirection(bill.seller_name, bill.buyer_name, ownNames())
+  // Our own GSTIN / legal name come from Settings, so a bill is matched to the right side exactly
+  const { data: orgRow } = await admin.from("app_settings").select("value").eq("key", "org").maybeSingle()
+  const org = (orgRow?.value ?? {}) as { gstin?: string; org_name?: string }
+  const ownGstins = [org.gstin ?? "", ...(process.env.OWN_GSTINS ?? "").split(",")].map((v) => v.trim()).filter(Boolean)
+  const direction = detectDirection(bill.seller_name, bill.buyer_name, ownNames(org.org_name), {
+    sellerGst: bill.seller_gst, buyerGst: bill.buyer_gst, ownGstins,
+  })
   const counterparty = direction === "sales" ? bill.buyer_name : bill.seller_name
 
   // Possible duplicate: same supplier + bill number already booked

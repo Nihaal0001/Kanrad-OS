@@ -22,6 +22,7 @@ const ACTION_COLORS: Record<string, string> = {
   status_changed: "text-amber-600 border-amber-600/30",
   approved: "text-emerald-600 border-emerald-600/30",
   rejected: "text-red-600 border-red-600/30",
+  reversed: "text-red-600 border-red-600/30",
 }
 
 const ENTITY_LABELS: Record<string, string> = {

@@ -26,6 +26,7 @@ import {
 import { ProductSelect } from "@/components/orders/product-select"
 import { Separator } from "@/components/ui/separator"
 import { submitOnce } from "@/lib/request-id"
+import { GstRateField } from "@/components/orders/gst-rate-field"
 
 interface BomProduct {
   id: string
@@ -68,7 +69,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
       description: order?.description ?? "",
       deadline: order?.deadline ?? "",
       priority: "normal",
-      gst_rate: 18,
+      gst_rate: order?.gst_rate ?? 18,
       payment_terms: order?.payment_terms ?? 30,
       notes: "",
       items: existingItems?.length
@@ -171,6 +172,8 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
               <p className="text-xs text-muted-foreground">Filled from the customer&apos;s terms — change it for this order if needed. The invoice falls due this many days after it is raised.</p>
             )}
           </div>
+
+          <GstRateField value={form.watch("gst_rate")} onChange={(v) => form.setValue("gst_rate", v, { shouldValidate: true })} />
 
           {/* Deadline */}
           <div className="space-y-2">

@@ -64,3 +64,12 @@ test("bill direction: purchase, sale, or unknown — never a guess", () => {
   assert.equal(detectDirection("Kanrad Industries", "Kanrad Cookers", own), "unknown") // both sides us
   assert.equal(detectDirection("Shree Metals", "ABC Stores", own), "unknown")
 })
+
+test("GSTIN decides the side before names do", () => {
+  const own = ["kanrad"]
+  const gst = { ownGstins: ["29ABCDE1234F1Z5"] }
+  assert.equal(detectDirection("Shree Metals", "Unrelated Name", own, { ...gst, sellerGst: "27AAAAA0000A1Z5", buyerGst: "29abcde1234f1z5" }), "purchase")
+  assert.equal(detectDirection("Unrelated", "ABC Stores", own, { ...gst, sellerGst: "29ABCDE1234F1Z5", buyerGst: "27AAAAA0000A1Z5" }), "sales")
+  assert.equal(detectDirection("A", "B", own, { ...gst, sellerGst: "29ABCDE1234F1Z5", buyerGst: "29ABCDE1234F1Z5" }), "unknown")
+  assert.equal(detectDirection("Shree Metals", "Kanrad Industries", own, { ...gst, sellerGst: "", buyerGst: "" }), "purchase") // falls back to names
+})

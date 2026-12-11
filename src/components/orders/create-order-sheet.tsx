@@ -27,6 +27,7 @@ import { CustomerSelect } from "@/components/orders/customer-select"
 import { ProductSelect } from "@/components/orders/product-select"
 import { useState } from "react"
 import { submitOnce } from "@/lib/request-id"
+import { GstRateField } from "@/components/orders/gst-rate-field"
 
 interface BomProduct {
   id: string
@@ -159,6 +160,8 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
                   <p className="text-xs text-muted-foreground">Filled from the customer&apos;s terms — change it for this order if needed. The invoice falls due this many days after it is raised.</p>
                 )}
               </div>
+
+              <GstRateField value={form.watch("gst_rate")} onChange={(v) => form.setValue("gst_rate", v, { shouldValidate: true })} />
 
               {/* Deadline */}
               <div className="space-y-1.5">

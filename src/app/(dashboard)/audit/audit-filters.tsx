@@ -33,6 +33,7 @@ const ACTIONS = [
   { value: "status_changed", label: "Status Changed" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
+  { value: "reversed", label: "Reversed" },
 ]
 
 export function AuditFilters() {
