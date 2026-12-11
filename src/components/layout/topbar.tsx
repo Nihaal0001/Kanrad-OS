@@ -37,6 +37,7 @@ interface TopbarProps {
   onSearchClick?: () => void
   unreadCount?: number
   userProfile: UserProfile
+  canSwitchSection: boolean
 }
 
 function getInitials(name: string) {
@@ -48,9 +49,18 @@ function getInitials(name: string) {
     .toUpperCase()
 }
 
-function SectionSwitcher() {
+function SectionSwitcher({ canSwitchSection }: { canSwitchSection: boolean }) {
   const portal = usePortal()
   const currentSection = portal === "cooker" ? "Cookers" : "Houseware"
+
+  if (!canSwitchSection) {
+    return (
+      <div className="flex h-10 shrink-0 flex-col justify-center rounded-lg border border-border/70 bg-background/70 px-3 leading-tight" aria-label={`Current section: ${currentSection}`}>
+        <span className="text-[10px] text-muted-foreground">Section</span>
+        <span className="text-xs font-semibold text-foreground">{currentSection}</span>
+      </div>
+    )
+  }
 
   return (
     <DropdownMenu>
@@ -89,11 +99,13 @@ function UserMenu({
   nextThemeLabel,
   setTheme,
   size,
+  canSwitchSection,
 }: {
   userProfile: UserProfile
   nextThemeLabel: string
   setTheme: (theme: string) => void
   size: "sm" | "lg"
+  canSwitchSection: boolean
 }) {
   const portal = usePortal()
   const href = usePortalHref()
@@ -132,13 +144,13 @@ function UserMenu({
         >
           {nextThemeLabel}
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        {canSwitchSection && <DropdownMenuSeparator />}
+        {canSwitchSection && <DropdownMenuItem asChild>
           {/* Plain anchor on purpose: switching portals must be a full page load into the other portal */}
           <a href={portal === "cooker" ? "/" : "/cookers"}>
             {portal === "cooker" ? "Switch to Houseware" : "Switch to Cookers"}
           </a>
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive cursor-pointer"
@@ -154,7 +166,7 @@ function UserMenu({
   )
 }
 
-export function Topbar({ onMenuClick, onSearchClick, unreadCount = 0, userProfile }: TopbarProps) {
+export function Topbar({ onMenuClick, onSearchClick, unreadCount = 0, userProfile, canSwitchSection }: TopbarProps) {
   const { theme, setTheme } = useTheme()
   const nextThemeLabel = theme === "dark" ? "Light Mode" : "Dark Mode"
   void onMenuClick
@@ -163,7 +175,7 @@ export function Topbar({ onMenuClick, onSearchClick, unreadCount = 0, userProfil
     <header className="sticky top-0 z-20 border-b border-border bg-card px-4 py-3 lg:px-6 lg:py-0">
       <div className="hidden h-16 items-center justify-between gap-4 lg:flex">
         <div className="flex items-center gap-3">
-          <SectionSwitcher />
+          <SectionSwitcher canSwitchSection={canSwitchSection} />
           <Button
             variant="outline"
             className="h-9 w-64 items-center justify-between gap-2 rounded-lg px-3 text-sm text-muted-foreground"
@@ -206,13 +218,13 @@ export function Topbar({ onMenuClick, onSearchClick, unreadCount = 0, userProfil
             </Link>
           </Button>
 
-          <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} size="sm" />
+          <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} size="sm" canSwitchSection={canSwitchSection} />
         </div>
       </div>
 
       <div className="flex flex-col gap-2 lg:hidden">
         <div className="flex items-center justify-between gap-3">
-          <SectionSwitcher />
+          <SectionSwitcher canSwitchSection={canSwitchSection} />
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -230,7 +242,7 @@ export function Topbar({ onMenuClick, onSearchClick, unreadCount = 0, userProfil
                 )}
               </Link>
             </Button>
-            <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} size="lg" />
+            <UserMenu userProfile={userProfile} nextThemeLabel={nextThemeLabel} setTheme={setTheme} size="lg" canSwitchSection={canSwitchSection} />
           </div>
         </div>
         <Button

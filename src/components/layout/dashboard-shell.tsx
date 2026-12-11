@@ -31,9 +31,10 @@ interface DashboardShellProps {
   unreadCount: number
   userProfile: UserProfile
   allowedPermissions: string[]
+  canSwitchSection: boolean
 }
 
-export function DashboardShell({ children, unreadCount, userProfile, allowedPermissions }: DashboardShellProps) {
+export function DashboardShell({ children, unreadCount, userProfile, allowedPermissions, canSwitchSection }: DashboardShellProps) {
   const pathname = usePathname()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -82,6 +83,7 @@ export function DashboardShell({ children, unreadCount, userProfile, allowedPerm
           onSearchClick={() => setPaletteOpen(true)}
           unreadCount={unreadCount}
           userProfile={userProfile}
+          canSwitchSection={canSwitchSection}
         />
         <main className="flex-1 overflow-y-auto px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] sm:px-5 sm:py-6 sm:pb-28 lg:p-8">
           <div key={pathname} className="animate-page-in">

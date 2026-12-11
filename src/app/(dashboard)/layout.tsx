@@ -4,6 +4,7 @@ import { getUnreadCount } from "@/actions/notifications"
 import { getRolePermissions } from "@/actions/users"
 import { DashboardShell } from "@/components/layout/dashboard-shell"
 import { getCurrentProfile } from "@/lib/auth-context"
+import { createClient } from "@/lib/supabase/server"
 
 export default async function DashboardLayout({
   children,
@@ -18,18 +19,16 @@ export default async function DashboardLayout({
     return redirectTo("/auth/login")
   }
 
-  // The Cookers portal only admits people who have a cooker profile. Houseware has always let a
-  // login without a profile in as a plain worker; that fallback must never open the Cookers portal.
-  if (!profile && (await getPortal()) === "cooker") {
+  const portal = await getPortal()
+  if (!profile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
-        <h1 className="text-xl font-semibold">No access to the Cookers portal</h1>
+        <h1 className="text-xl font-semibold">No access to {portal === "cooker" ? "Cookers" : "Houseware"}</h1>
         <p className="max-w-md text-sm text-muted-foreground">
-          This login ({user.email}) has not been given access to Cookers. Ask an admin to add you.
+          This login ({user.email}) has not been given access to this section. Ask an admin to add you.
         </p>
-        {/* Plain anchor on purpose: a full page load into the Houseware portal */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/" className="text-sm underline underline-offset-4">Go to Houseware</a>
+        {/* A full page load is needed to change portal schemas. */}
+        <a href={portal === "cooker" ? "/" : "/cookers"} className="text-sm underline underline-offset-4">Try the other section</a>
       </div>
     )
   }
@@ -45,12 +44,21 @@ export default async function DashboardLayout({
   }
 
   const unreadCount = await unreadCountPromise
+  const supabase = await createClient()
+  const { data: otherProfile } = await supabase
+    .schema(portal === "cooker" ? "public" : "cooker")
+    .from("profiles")
+    .select("id")
+    .eq("auth_id", user.id)
+    .eq("is_active", true)
+    .maybeSingle()
 
   return (
     <DashboardShell
       unreadCount={unreadCount}
       userProfile={profile ?? { id: user.id, full_name: user.email ?? "User", role: "worker", avatar_url: null }}
       allowedPermissions={allowedPermissions}
+      canSwitchSection={!!otherProfile}
     >
       {children}
     </DashboardShell>

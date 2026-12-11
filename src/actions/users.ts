@@ -112,7 +112,15 @@ export async function createUser(data: {
   // A brand-new login created from the Cookers portal must not become a Houseware user: the sign-up
   // trigger gives every new login a Houseware profile, so remove that one.
   if (portal === "cooker" && !existingLogin) {
-    await runInPortal("houseware", () => createAdminClient().from("profiles").delete().eq("auth_id", loginId))
+    const { error: housewareCleanupError } = await runInPortal("houseware", () =>
+      createAdminClient().from("profiles").delete().eq("auth_id", loginId)
+    )
+    if (housewareCleanupError) {
+      console.error("[createUser] could not remove automatic Houseware membership:", housewareCleanupError.message)
+      await adminClient.from("profiles").delete().eq("auth_id", loginId)
+      await adminClient.auth.admin.deleteUser(loginId)
+      return { error: "Could not keep this login Cookers-only. Nothing was saved; please try again." }
+    }
   }
 
   revalidateTag("users", {})

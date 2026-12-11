@@ -3,7 +3,8 @@
 // quickly, so removing someone's access takes effect within a few minutes at most.
 
 const enc = new TextEncoder()
-export const ACCESS_TTL_SECONDS = 300
+export const ACCESS_TTL_SECONDS = 60
+const ACCESS_TOKEN_VERSION = "2"
 
 async function sign(message: string): Promise<string> {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""
@@ -16,14 +17,14 @@ export const accessCookieName = (portal: string) => `kp_access_${portal}`
 
 export async function makeAccessToken(userId: string, portal: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + ACCESS_TTL_SECONDS
-  return `${exp}.${await sign(`${userId}|${portal}|${exp}`)}`
+  return `${exp}.${await sign(`${ACCESS_TOKEN_VERSION}|${userId}|${portal}|${exp}`)}`
 }
 
 export async function hasValidAccessToken(token: string | undefined, userId: string, portal: string): Promise<boolean> {
   if (!token || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false
   const [exp, mac] = token.split(".")
   if (!exp || !mac || Number(exp) < Math.floor(Date.now() / 1000)) return false
-  return (await sign(`${userId}|${portal}|${exp}`)) === mac
+  return (await sign(`${ACCESS_TOKEN_VERSION}|${userId}|${portal}|${exp}`)) === mac
 }
 
 // ---- Factory-location token ------------------------------------------------------------------

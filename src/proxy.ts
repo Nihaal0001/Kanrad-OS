@@ -60,8 +60,7 @@ export async function proxy(request: NextRequest) {
 
   // Each portal admits only logins that have a profile in THAT portal, checked before any page or API
   // runs (a layout check alone is too late — pages fetch their data in parallel with it).
-  //   Cookers:   must have an active cooker profile; any error denies.
-  //   Houseware: must have a Houseware profile; a lookup error lets the request through, as before.
+  // Both portals require an active profile. A lookup error must fail closed.
   const isOpenPath =
     pathname.startsWith("/auth") || pathname.startsWith("/not-authorized") || pathname.startsWith("/api/auth") ||
     pathname.startsWith("/kiosk") || pathname.startsWith("/portal") || pathname.startsWith("/scan") ||
@@ -79,11 +78,11 @@ export async function proxy(request: NextRequest) {
           .select("is_active, role")
           .eq("auth_id", user.id)
           .maybeSingle()
-        if (error) allowed = !cooker
-        else allowed = cooker ? !!data && data.is_active !== false : !!data
+        if (error) allowed = false
+        else allowed = !!data && data.is_active !== false
         isAdmin = !!data && data.is_active !== false && data.role === "admin"
       } catch {
-        allowed = !cooker
+        allowed = false
       }
       if (!allowed) return NextResponse.redirect(new URL(`${base}/not-authorized`, request.url))
       supabaseResponse.cookies.set(cookieName, await makeAccessToken(user.id, portalName), {
@@ -112,7 +111,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Already logged in → redirect away from auth pages
-  if (user && pathname.startsWith("/auth")) {
+  if (user && pathname.startsWith("/auth") && pathname !== "/auth/set-password") {
     return NextResponse.redirect(new URL(base || "/", request.url))
   }
 
