@@ -322,3 +322,24 @@ export async function duplicateOrder(id: string) {
   await logAudit({ entityType: "order", entityId: newOrder.id, entityLabel: newOrder.order_number, action: "created", newValues: { duplicated_from: id } })
   return { data: newOrder }
 }
+
+export async function canReverseDispatch(): Promise<boolean> {
+  const supabase = await createClient()
+  const { data } = await supabase.rpc("can_reverse_dispatch")
+  return data === true
+}
+
+/** Reverse every active dispatch of an order in one transaction (database function enforces permission, reason, blockers). */
+export async function reverseOrderDispatch(orderId: string, reason: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
+
+  const { data, error } = await supabase.rpc("reverse_order_dispatch", { p_order_id: orderId, p_reason: reason })
+  if (error) return { error: error.code === "P0001" ? error.message : "Could not reverse the dispatch. Please try again." }
+
+  for (const tag of ["orders", "dashboard", "warehouse_items", "invoices", "finance"]) revalidateTag(tag, {})
+  for (const path of ["/orders", `/orders/${orderId}`, "/warehouse", "/history", "/"]) revalidatePath(path)
+  await logAudit({ entityType: "order", entityId: orderId, action: "reversed", newValues: { reason, ...(data as object) } })
+  return { success: true as const, movements: (data as { movements_reversed?: number } | null)?.movements_reversed ?? 0, quantity: (data as { quantity_restored?: number } | null)?.quantity_restored ?? 0 }
+}
