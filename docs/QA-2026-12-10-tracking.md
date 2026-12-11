@@ -23,6 +23,7 @@ below is at most **"verified on staging (database/server)"** and still needs the
 | 00103 | `create_invoice_atomic()` / `create_payment_atomic()`: invoice+items / payment + idempotency claim + stored result in ONE transaction (no crash window); invoice row locked so racing payments cannot overpay. |
 | 00102 | Payable (purchase bill) reversal, **Option 1 (accounting only, approved)**: `reverse_purchase_invoice()` (reason, permission `reverse_payable`, admin by default, payments first, journal mirror entry, immutable afterwards), `can_reverse_payable()`, `purchase_bill_stock_info()` for the UI warning. Physical stock is never touched; Option 2 (reverse bill-created stock) deferred — FIFO/costing rules not settled. |
 | 00104 | Material deactivation rules (finding 5, approved rule): blocked by open POs **and by active BOMs** (names them), stock-on-hand warning, `deactivate_material()` / `reactivate_material()` (reason, `inventory` permission or admin, who/when/why stored), enforced by a trigger so no path bypasses it. |
+| 00106 | Serialises PO / order / shipment / credit-note number generation with an advisory lock. **New bug found by the e2e rerun:** these numbers were `COUNT(*)+1`, so simultaneous creates collided on the unique number and one failed (10 simultaneous inserts: only 4–7 succeeded). Pre-existing; not introduced by this branch. After the fix 10 of 10 succeed in both portals. Invoice numbers were not affected. |
 | 00105 | `log_production_atomic()` (finding 4): the whole daily-production write in one transaction. Staging only; equivalence-tested against the previous logic. |
 | 00101 | Idempotent catch-up: Cooker purchase-order approval columns that production has but a rebuilt database lacked (it made every Cooker order page fail with "column approval_status does not exist" on staging). No-op on production. |
 
@@ -38,6 +39,10 @@ below is at most **"verified on staging (database/server)"** and still needs the
 | `tests/staging/material_deactivation.py` | 34 of 34 |
 | `tests/staging/production_atomic.py` (new function vs the previous logic: stock, FIFO batches, ledger, order status, warehouse; shortage, costing gate, parallel race, double submit, anon, cross-portal) | 49 of 49 |
 | `npm run build` with staging env | PASS |
+| `tests/staging/number_race.py` (10 concurrent creates of PO / order / shipment, both portals) | before 00106: FAIL (4–7 of 10); after: 6 of 6 |
+| `tests/e2e/duplicate-submit.sh` after 00102–00106 | PASS (26 checks; one intermittent Cookers failure was the number race above) |
+| `tests/e2e/dashboard-isolation.sh` | PASS |
+| Earlier staging suites re-run after 00106 | invoice 43/43, dispatch 65/65, atomic creates 36/36, payable 46/46, deactivation 34/34, post-migration 17/17 |
 | `tests/e2e/duplicate-submit.sh` (real server action, incl. crash/stale-claim recovery) | PASS |
 | `tests/e2e/dashboard-isolation.sh` | PASS |
 | Browser checklist | **NOT RUN** |
@@ -101,7 +106,7 @@ Legend: **Staging-verified** = database/server behaviour proven by the tests abo
 4. **Material deactivation (5).** DECIDED and built: block on open POs and active BOMs, warn on stock.
 5. **GST pricing (10).** Built per your earlier decision: item prices are before GST, default 18%, 0% = exempt, rate snapshot on the invoice. Confirm that is how prices are quoted to customers.
 6. **Payables reversal (20).** DECIDED Option 1 and built. Option 2 (reverse bill-created stock) deferred.
-7. **Production release.** 00095–00105 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
+7. **Production release.** 00095–00106 must be applied to production in order, after approval, with `EXPECTED_SUPABASE_PROJECT_REF` set in both Vercel scopes.
 
 ## Upgrade from the 00094 database (done on staging)
 `scripts/staging/upgrade_from_00094.py --yes` wipes STAGING (never production), rebuilds it to the production level (00001–00094 + PO approval), loads legacy-shaped data (invoices, a payment, an old-format `request_dedupe` row, profiles), applies 00095→00103 and compares: invoice, payment, dedupe and profile counts and amounts identical before/after; the legacy dedupe row became `completed`. After the upgrade: post-migration checks 17/17, `tests/db` 13/13, invoice reversal 43/43, dispatch reversal 65/65, atomic creates 36/36.
@@ -138,3 +143,17 @@ Staging: workflow tests create and delete their own `ZQA…` rows; three staging
 
 ## Browser checklist — status
 NOT RUN by me: this session has no browser tool and the Preview is behind Vercel SSO. `docs/QA-BROWSER-CHECKLIST.md` is ready (isolation gate first: `/api/health/config` must show staging ref, `vercelEnv: preview`, `externalServices: blocked`, and Network requests only to the staging host; stop before any write if either fails). Steps for findings 4, 5 and 20 reflect the approved designs. No finding is counted fixed until it is run.
+
+## Browser evidence — staging Preview (11 Dec 2026, partial; recorded from the signed-in Safari run; full results in `docs/QA-BROWSER-CHECKLIST.md`)
+**Isolation gate: PASS (read in signed-in Safari on the PR #2 alias and the immutable deployment URL).** `/api/health/config` → `supabaseProjectRef: ntdalkznmbslsckaqzvr`, `vercelEnv: preview`, `expectedRefConfigured: true`, `externalServices: blocked`. QA admin signed in on the deployed Preview (dashboard greeted ZQA); Settings → Database shows the staging ref. No production writes.
+
+Limit, stated plainly: Safari's Network tab showed only same-origin Preview requests, so the browser never talks to Supabase directly; it does **not** by itself prove where the *server* sends data after a save. The server-side destination is proven by (a) the health endpoint reporting the staging ref with the fail-closed pin now enforced, and (b) the staging-only e2e/DB runs. A HAR was not exported. Treat "Network host gate" as **partial**.
+
+Browser results so far (none of these marks a finding fixed yet):
+| Finding | Browser result |
+|---|---|
+| 14 invalid supplier email | Pass in both portals (inline "Invalid email", nothing created) |
+| 10 GST default | Partial pass: Cookers New Order shows 18% default and "0% — exempt"; persistence to order/invoice not yet tested |
+| 17 Cooker dashboard / AI | Partial: shows KHCO-ORD ZQA orders and an explicit "AI service temporarily unavailable" state; refresh/cross-portal comparison not yet done |
+| 12 optional invoice number | Partial: Cookers New Purchase Invoice labels "Supplier Invoice No." with no required marker; no bill submitted, so "optional" is not proven end-to-end. Still no exact failing screen — no code change |
+| All others | Untested in the browser |

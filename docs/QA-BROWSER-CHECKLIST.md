@@ -63,3 +63,37 @@ Run `python3 tests/staging/seed_zqa.py` first (re-seeds `ZQA-SEED` rows in both 
 - **20 Reverse purchase bill** (Finance → Purchases → a received bill): "Reverse bill" visible to admin only; dialog needs a 5+ character reason; if the bill's PO received stock an amber warning says the stock is NOT removed; bill with payments → no button / refused; after reversal the page shows the banner, bill leaves Payables, Journal shows an extra reversal entry, Inventory quantities unchanged; draft bills still show Cancel.
 - **5 Deactivate material** (Inventory and Item Master): dialog loads checks; open PO → red block naming the PO; active BOM → red block listing products; stock on hand → amber warning with quantity/value; reason required; Item Master → "Inactive materials" → Reactivate with reason; worker role cannot deactivate.
 - **4 Production save**: log production for an order with a BOM; note seconds to "saved"; compare Inventory quantities before/after (consumed = pieces × per-piece incl. wastage); edit the day's log down → material returns; over-stock → clear shortage message and nothing changes.
+
+## Browser run — 11 Dec 2026 (partial, staging Preview)
+
+Preview: `kanradoperatingsystem-h4x1i92bk-nihaal-s-projects1234.vercel.app` (deployment `4LT1JGhi8zt8T3a8a93nUtiCD2T5`). No production writes.
+
+| Check | Result | Evidence / limit |
+|---|---|---|
+| Isolation health gate | Pass | `/api/health/config` returned staging ref `ntdalkznmbslsckaqzvr`, `vercelEnv: preview`, `expectedRefConfigured: true`, `externalServices: blocked` on both the immutable deployment URL and PR #2's `kanradoperatingsystem-git-qa-2026-6e8f91-nihaal-s-projects1234.vercel.app` alias in signed-in Safari. |
+| QA admin sign-in | Pass | Signed in to deployed Preview; dashboard greeted `ZQA`. Earlier automated 401s were caused by an empty password submission, not an account failure. |
+| Settings project ref | Pass | Settings → Database showed `ntdalkznmbslsckaqzvr`. |
+| Network host gate | Partial | Safari Network showed only same-origin Preview requests during sign-in; no direct Supabase requests appeared. This does not prove the server-side destination after a save, so step 0.3 remains open. No HAR was exported. |
+| Cooker dashboard / AI state (#17) | Partial pass | `/cookers` showed `KHCO-ORD` ZQA orders and an explicit `AI service temporarily unavailable` state. No refresh/cross-portal data comparison yet. |
+| Order GST (#10) | Partial pass | Cookers New Order showed default 18% and choices including `0% — exempt / no GST`. Order/invoice persistence not tested. |
+| Purchase bill invoice number (#12) | Partial | Cookers New Purchase Invoice displayed `Supplier Invoice No.` without a required marker. No bill was submitted. |
+| Supplier invalid email (#14) | Pass (form validation) | In both portals, entering `abc@` and pressing Create Supplier showed inline `Invalid email`; no supplier was created. |
+
+All other checklist entries remain untested in the browser. This run is not a release sign-off.
+
+## Seeded fixtures for findings 4, 5, 20 (both portals; staging only)
+Run in this order: `python3 tests/staging/seed_zqa.py` (wipes `ZQA-SEED*` rows) **then** `python3 tests/staging/seed_zqa_features.py`. Remove with `--wipe` on each. All names start `ZQA-SEED-F`.
+
+| Finding | Fixture | Expected in the browser |
+|---|---|---|
+| 20 | Purchase bill `…PB1-received-no-stock` | Reverse bill works; no stock warning |
+| 20 | `…PB2-received-added-stock` (PO received 40 kg) | Amber warning "stock … not removed"; Inventory unchanged afterwards |
+| 20 | `…PB3-has-payment` (₹300 paid) | No Reverse button; reverse its payment first |
+| 20 | `…PB4-draft` | Shows Cancel, not Reverse |
+| 5 | `ZQA-SEED-F-FREE` | Deactivates after a reason; appears under Item Master → Inactive materials; Reactivate works |
+| 5 | `ZQA-SEED-F-STOCK` (40 kg) | Amber stock warning, still allowed |
+| 5 | `ZQA-SEED-F-OPENPO` | Blocked, names `ZQA-SEED-F-PO-OPEN-…` |
+| 5 | `ZQA-SEED-F-INBOM` | Blocked, lists "ZQA-SEED-F BOM product" |
+| 4 | Order `ZQA-SEED-F Production order` (60 pcs, costing done) | Log production: time the save; material 1 uses 2 kg/pc, material 2 uses 0.55 kg/pc (0.5 + 10% wastage); batches drain oldest first; log 400 pcs → clear shortage message, nothing changes |
+
+Record the result and time for each, plus any console errors.
