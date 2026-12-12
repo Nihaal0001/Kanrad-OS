@@ -5,7 +5,7 @@ import { checkInsideFactory, isGateActive } from "@/lib/geo-gate"
 import { hasValidGeoToken, makeGeoToken, makeAccessToken, hasValidAccessToken } from "@/lib/portal/access-cookie"
 
 process.env.SUPABASE_SERVICE_ROLE_KEY ||= "test-key"
-const factory = { lat: 12.8139, long: 77.6953, radius_m: 150 }
+const factory = { lat: 12.8139, long: 77.6953, radius_m: 350 }
 
 test("gate stays off until a real factory location is saved", () => {
   assert.equal(isGateActive(null), false)
@@ -15,16 +15,19 @@ test("gate stays off until a real factory location is saved", () => {
 
 test("inside the radius passes, outside is refused", () => {
   assert.equal(checkInsideFactory(factory, 12.8139, 77.6953, 10).ok, true)
-  assert.equal(checkInsideFactory(factory, 12.8145, 77.6953, 10).ok, true) // ~67 m
+  assert.equal(checkInsideFactory(factory, 12.8169, 77.6953, 10).ok, true) // ~334 m
+  assert.equal(checkInsideFactory(factory, 12.8171, 77.6953, 10).ok, false) // ~356 m
   const far = checkInsideFactory(factory, 12.8239, 77.6953, 10) // ~1.1 km
   assert.equal(far.ok, false)
   assert.equal(!far.ok && far.reason, "outside")
 })
 
-test("weak or invalid readings are refused", () => {
-  assert.equal(checkInsideFactory(factory, 12.8139, 77.6953, 900).ok, false)
+test("coarse readings inside pass; missing, invalid or outside readings fail", () => {
+  assert.equal(checkInsideFactory(factory, 12.8139, 77.6953, 900).ok, true)
+  assert.equal(checkInsideFactory(factory, 12.8239, 77.6953, 900).ok, false)
   assert.equal(checkInsideFactory(factory, NaN, 77.6953, 10).ok, false)
   assert.equal(checkInsideFactory(factory, 120, 77.6953, 10).ok, false)
+  assert.equal(checkInsideFactory(factory, 12.8139, 77.6953, -1).ok, false)
 })
 
 test("location token is bound to the person and portal and cannot be reused as access", async () => {
