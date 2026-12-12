@@ -113,10 +113,10 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-7">
       {/* Greeting header */}
-      <div className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-100 via-orange-50 to-white px-5 py-6 dark:border-orange-500/30 dark:from-orange-950/50 dark:via-card dark:to-card sm:px-7 sm:py-8">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Your workspace</p>
+      <div className="rounded-2xl border border-orange-300 bg-gradient-to-r from-orange-400 via-orange-200 to-white px-5 py-6 dark:border-orange-700/60 dark:from-orange-900 dark:via-zinc-800 dark:to-card sm:px-7 sm:py-8">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-stone-950 dark:text-orange-200">Your workspace</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{getGreeting()}, {firstName}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">Here&apos;s what needs attention today.</p>
+        <p className="mt-2 max-w-2xl text-sm text-stone-800 dark:text-zinc-200 sm:text-base">Here&apos;s what needs attention today.</p>
       </div>
 
       {(canViewOrders || canViewProduction || canViewInventory || canViewCash) && (
