@@ -300,7 +300,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Tax % *</Label>
               <Input
@@ -325,44 +325,45 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                 placeholder="e.g. 45"
                 {...form.register("payment_terms", { valueAsNumber: true })}
               />
-              {form.formState.errors.payment_terms ? (
+              {form.formState.errors.payment_terms && (
                 <p className="text-xs text-destructive">{form.formState.errors.payment_terms.message}</p>
-              ) : (
-                <p className="text-xs text-muted-foreground">Bills are due this many days after entry</p>
               )}
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Reference No.</Label>
-              <Input placeholder="Defaults to voucher no." {...form.register("reference_no")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Mode/Terms of Payment</Label>
-              <Input {...form.register("mode_of_payment")} />
-            </div>
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Dispatched Through</Label>
-              <Input {...form.register("dispatched_through")} />
+          <details className="group rounded-xl border border-border bg-muted/20 open:bg-card">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium marker:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              More order details <span className="font-normal text-muted-foreground">(optional)</span>
+            </summary>
+            <div className="grid gap-4 border-t px-4 py-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Reference No.</Label>
+                <Input placeholder="Defaults to voucher no." {...form.register("reference_no")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Mode/Terms of Payment</Label>
+                <Input {...form.register("mode_of_payment")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Dispatched Through</Label>
+                <Input {...form.register("dispatched_through")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Destination</Label>
+                <Input {...form.register("destination")} />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Terms of Delivery</Label>
+                <Input {...form.register("terms_of_delivery")} />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Notes</Label>
+                <textarea
+                  className="flex min-h-[80px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  {...form.register("notes")}
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Destination</Label>
-              <Input {...form.register("destination")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Terms of Delivery</Label>
-              <Input {...form.register("terms_of_delivery")} />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-muted-foreground">Notes</Label>
-            <textarea
-              className="flex min-h-[60px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              {...form.register("notes")}
-            />
-          </div>
+          </details>
         </CardContent>
       </Card>
 
@@ -372,12 +373,12 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
             <ShoppingCart className="h-5 w-5" />
             Items
           </CardTitle>
-          <CardDescription>Materials to stock up on and the quantities to order</CardDescription>
+          <CardDescription>Add materials and enter the quantity you are ordering. Circles are ordered in kg and received in pieces.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_1fr_40px] gap-3 text-xs font-medium text-muted-foreground uppercase tracking-wide px-1">
+          <div className="hidden lg:grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_40px] gap-4 text-xs font-medium text-muted-foreground uppercase tracking-wide px-4">
             <span>Material</span>
-            <span>Quantity</span>
+            <span>Order Quantity</span>
             <span>Purchase Price</span>
             <span className="text-right">Amount</span>
             <span />
@@ -392,10 +393,10 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
             return (
               <div
                 key={field.id}
-                className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_40px] gap-3 items-start rounded-lg border p-3 sm:border-0 sm:p-0"
+                className="grid grid-cols-1 gap-4 items-start rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_40px]"
               >
                 <div className="space-y-1.5">
-                  <Label className="sm:hidden text-xs">Material</Label>
+                  <Label className="lg:hidden text-xs">Material</Label>
                   <MaterialCombobox
                     materials={materials}
                     value={item?.material_id || ""}
@@ -463,7 +464,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="sm:hidden text-xs">Quantity {circle ? "(kg)" : mat ? `(${mat.unit})` : ""}</Label>
+                  <Label className="lg:hidden text-xs">Order quantity {circle ? "(kg)" : mat ? `(${mat.unit})` : ""}</Label>
                   {circle ? (
                     <Controller
                       control={form.control}
@@ -495,7 +496,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                       type="number"
                       min={0}
                       step={circle ? "1" : "0.01"}
-                      className="h-9"
+                      className="h-11"
                       placeholder="0"
                       {...form.register(`items.${index}.quantity_ordered`, {
                         valueAsNumber: true,
@@ -506,7 +507,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                 </div>
 
                 <div className="space-y-1">
-                  <Label className={circle ? "text-xs" : "sm:hidden text-xs"}>{circle ? "Aluminium price / kg *" : "Price / Unit"}</Label>
+                  <Label className={circle ? "text-xs" : "lg:hidden text-xs"}>{circle ? "Aluminium price / kg *" : "Price / Unit"}</Label>
                   {circle ? (
                     <Controller
                       control={form.control}
@@ -541,7 +542,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                       type="number"
                       min={0}
                       step="0.01"
-                      className="h-9"
+                      className="h-11"
                       placeholder="0.00"
                       disabled={mat?.circle_type === "ib"}
                       {...form.register(`items.${index}.unit_price`, { valueAsNumber: true })}
@@ -549,7 +550,8 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                   )}
                 </div>
 
-                <div className="flex min-h-11 flex-col items-end justify-center text-sm font-medium tabular-nums">
+                <div className="flex min-h-11 flex-col items-start justify-center text-sm font-medium tabular-nums sm:items-end">
+                  <span className="text-xs font-normal text-muted-foreground lg:hidden">Amount</span>
                   <span>{formatCurrency(amount)}</span>
                   {circle && (item?.unit_price ?? 0) > 0 && (
                     <span className="mt-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
@@ -558,12 +560,13 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                   )}
                 </div>
 
-                <div className="flex items-center justify-center h-9">
+                <div className="flex items-center justify-end lg:justify-center h-11">
                   {fields.length > 1 && (
                     <button
                       type="button"
                       onClick={() => remove(index)}
-                      className="text-muted-foreground hover:text-destructive transition-colors"
+                      aria-label={`Remove material ${index + 1}`}
+                      className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

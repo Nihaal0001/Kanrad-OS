@@ -142,7 +142,7 @@ export const PAGE_TABS: { key: string; label: string }[] = flatNavItems
 export const navigation: NavSection[] = [
   {
     id: "overview",
-    title: "Overview",
+    title: "Workspace",
     icon: LayoutDashboard,
     items: [
       { title: "Dashboard",     href: "/",              icon: LayoutDashboard, permission: "dashboard" },
@@ -150,20 +150,27 @@ export const navigation: NavSection[] = [
     ],
   },
   {
-    id: "operations",
-    title: "Operations",
+    id: "factory",
+    title: "Factory",
     icon: Factory,
     items: [
       { title: "Orders",           href: "/orders",                    icon: ShoppingBag,  permission: "orders" },
       { title: "Production",       href: "/production",                icon: Factory,      permission: "production" },
       { title: "Rejections",       href: "/rejections",                icon: XCircle,      permission: "production" },
+      { title: "BOM",              href: "/products",                  icon: Grid2x2,      permission: "inventory" },
+    ],
+  },
+  {
+    id: "inventory",
+    title: "Inventory & Buying",
+    icon: Package,
+    items: [
       { title: "Master Inventory", href: "/master-inventory",          icon: Package,      permission: "inventory" },
       { title: "Inventory",        href: "/inventory",                 icon: Archive,      permission: "inventory" },
       { title: "Purchase Orders",  href: "/inventory/purchase-orders", icon: ShoppingCart, permission: "inventory" },
       { title: "Suppliers",        href: "/suppliers",                 icon: Truck,        permission: "inventory" },
       { title: "Approvals",        href: "/inventory/approvals",       icon: ClipboardCheck, permission: "inventory" },
       { title: "Warehouse",        href: "/warehouse",                 icon: Warehouse,    permission: "inventory" },
-      { title: "BOM",              href: "/products",                  icon: Grid2x2,      permission: "inventory" },
     ],
   },
   {
@@ -191,7 +198,7 @@ export const navigation: NavSection[] = [
   },
   {
     id: "analytics",
-    title: "Analytics",
+    title: "Insights",
     icon: TrendingUp,
     items: [
       { title: "Market Intel",  href: "/market-intel",  icon: Newspaper,    permission: "dashboard" },

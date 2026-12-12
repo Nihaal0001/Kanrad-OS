@@ -8,9 +8,6 @@ import {
   ClipboardCheck,
   Package,
   FileText,
-  Activity,
-  Boxes,
-  IndianRupee,
   ScanLine,
 } from "lucide-react"
 import Link from "@/components/portal/link"
@@ -29,11 +26,11 @@ import { formatDate, formatDateRelative } from "@/lib/utils"
 import { cn } from "@/lib/utils"
 
 const QUICK_ACTIONS = [
-  { label: "New Order", href: "/orders/new", icon: Plus },
-  { label: "Mark Attendance", href: "/hr/attendance", icon: ClipboardCheck },
-  { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Package },
-  { label: "New Invoice", href: "/finance/invoices/new", icon: FileText },
-  { label: "Scan Bill", href: "/bill-scan", icon: ScanLine },
+  { label: "New Order", href: "/orders/new", icon: Plus, permission: "orders" },
+  { label: "Mark Attendance", href: "/hr/attendance", icon: ClipboardCheck, permission: "hr" },
+  { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Package, permission: "inventory" },
+  { label: "New Invoice", href: "/finance/invoices/new", icon: FileText, permission: "finance" },
+  { label: "Scan Bill", href: "/bill-scan", icon: ScanLine, permission: "finance" },
 ]
 
 const NOTIFICATION_DOT: Record<string, string> = {
@@ -45,7 +42,11 @@ const NOTIFICATION_DOT: Record<string, string> = {
 }
 
 function getGreeting() {
-  const hour = new Date().getHours()
+  const hour = Number(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date()))
   if (hour < 12) return "Good morning"
   if (hour < 17) return "Good afternoon"
   return "Good evening"
@@ -75,10 +76,12 @@ export default async function DashboardPage() {
   // role's default permissions — using the role defaults here regardless
   // sent everyone to the same page (e.g. floor_supervisor → Attendance) even
   // when their actual granted pages were completely different.
-  if (profile?.role && profile.role !== "admin") {
-    const permissions: string[] = profile.department
+  const permissions: string[] = profile?.role === "admin" ? [] : profile?.role
+    ? profile.department
       ? profile.department.split(",").map((d: string) => d.trim()).filter(Boolean)
       : await getRolePermissions(profile.role)
+    : []
+  if (profile?.role && profile.role !== "admin") {
     if (!permissions.includes("dashboard")) {
       const firstPage = permissions.map((p: string) => PERMISSION_FIRST_PAGE[p]).find(Boolean)
       if (firstPage) return redirectTo(firstPage)
@@ -86,117 +89,60 @@ export default async function DashboardPage() {
   }
 
   const firstName = profile?.full_name?.split(" ")[0] ?? "there"
+  const canViewOrders = profile?.role === "admin" || permissions.includes("orders")
+  const canViewProduction = profile?.role === "admin" || permissions.includes("production")
+  const canViewInventory = profile?.role === "admin" || permissions.includes("inventory")
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       {/* Greeting header */}
-      <div>
+      <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-yellow-100 via-amber-50 to-white px-5 py-6 sm:px-7 sm:py-8">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Your workspace</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{getGreeting()}, {firstName}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground sm:text-base">Here&apos;s what&apos;s happening at KANRAD ERP today.</p>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">Here&apos;s what needs attention today.</p>
       </div>
 
-      {/* Factory Health Score */}
-      <Card>
-        <CardContent className="pt-5">
-          <div className="flex items-center gap-2 mb-4">
-            <Activity className="h-5 w-5 text-primary" />
-            <h3 className="font-semibold">Factory Health Score</h3>
-          </div>
-
-          {(() => {
-            const totalOrders = stats.activeOrdersCount + (stats.recentOrders?.length ?? 0)
-            const orderHealth = totalOrders > 0
-              ? Math.min(100, Math.round(((totalOrders - stats.dueThisWeekCount) / Math.max(totalOrders, 1)) * 100))
-              : 0
-            const productionHealth = stats.inProductionCount > 0 ? 75 : (stats.activeOrdersCount > 0 ? 25 : 0)
-            const inventoryHealth = stats.lowStockCount === 0 ? 100 : Math.max(0, 100 - (stats.lowStockCount * 10))
-            const cashHealth = 80
-
-            const composite = Math.round(
-              orderHealth * 0.3 + productionHealth * 0.3 + inventoryHealth * 0.25 + cashHealth * 0.15
-            )
-
-            const healthColor = composite >= 75 ? "text-emerald-600" : composite >= 50 ? "text-amber-600" : "text-red-600"
-            const healthBg = composite >= 75 ? "bg-emerald-500" : composite >= 50 ? "bg-amber-500" : "bg-red-500"
-
-            return (
-              <div className="flex items-center gap-6">
-                <div className="text-center">
-                  <div className={cn("text-4xl font-bold", healthColor)}>{composite}%</div>
-                  <p className="text-xs text-muted-foreground mt-1">Overall Score</p>
-                </div>
-                <div className="flex-1">
-                  <div className="h-3 w-full rounded-full bg-muted overflow-hidden">
-                    <div className={cn("h-full rounded-full transition-all", healthBg)} style={{ width: `${composite}%` }} />
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <ShoppingBag className="h-3.5 w-3.5" /> Orders
-                      </span>
-                      <span className="font-medium">{orderHealth}%</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <Factory className="h-3.5 w-3.5" /> Production
-                      </span>
-                      <span className="font-medium">{productionHealth}%</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <Boxes className="h-3.5 w-3.5" /> Inventory
-                      </span>
-                      <span className="font-medium">{inventoryHealth}%</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <IndianRupee className="h-3.5 w-3.5" /> Cash
-                      </span>
-                      <span className="font-medium">{cashHealth}%</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )
-          })()}
-        </CardContent>
-      </Card>
+      {/* Only show measured, actionable information; the old score included fixed placeholder values. */}
+      {(canViewOrders || canViewInventory) && <section aria-label="Needs attention" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Needs attention</h2>
+          <span className="text-xs text-muted-foreground">Current ERP counts</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {canViewOrders && <Link href="/orders" className="flex items-center justify-between rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30">
+            <span className="flex items-center gap-3"><span className="rounded-lg bg-yellow-100 p-2 text-primary"><CalendarClock className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Orders due this week</span><span className="text-xs text-muted-foreground">Review deadlines and progress</span></span></span>
+            <span className="text-2xl font-bold tabular-nums">{stats.dueThisWeekCount}</span>
+          </Link>}
+          {canViewInventory && <Link href="/inventory?filter=low_stock" className="flex items-center justify-between rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30">
+            <span className="flex items-center gap-3"><span className="rounded-lg bg-yellow-100 p-2 text-primary"><AlertTriangle className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Materials running low</span><span className="text-xs text-muted-foreground">Check stock and reorder</span></span></span>
+            <span className="text-2xl font-bold tabular-nums">{stats.lowStockCount}</span>
+          </Link>}
+        </div>
+      </section>}
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
+        {canViewOrders && <StatCard
           title="Active Orders"
           value={stats.activeOrdersCount}
           description={`${stats.confirmedCount} confirmed, ${stats.inProductionCount} in production`}
           icon={ShoppingBag}
           href="/orders?status=confirmed"
-        />
-        <StatCard
-          title="Due This Week"
-          value={stats.dueThisWeekCount}
-          description="Orders with deadline in next 7 days"
-          icon={CalendarClock}
-          href="/orders"
-        />
-        <StatCard
+        />}
+        {canViewProduction && <StatCard
           title="In Production"
           value={stats.inProductionCount}
           description="Orders actively being manufactured"
           icon={Factory}
           href="/production"
-        />
-        <StatCard
-          title="Low Stock Items"
-          value={stats.lowStockCount}
-          description="Materials below minimum stock level"
-          icon={AlertTriangle}
-          href="/inventory?filter=low_stock"
-        />
+        />}
       </div>
 
-      {/* Quick Actions */}
+      {/* Quick Actions — only actions this role can actually open. */}
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Quick actions</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {QUICK_ACTIONS.map((action) => {
+        {QUICK_ACTIONS.filter((action) => profile?.role === "admin" || permissions.includes(action.permission)).map((action) => {
           const Icon = action.icon
           return (
             <Button
@@ -215,6 +161,7 @@ export default async function DashboardPage() {
           )
         })}
       </div>
+      </section>
 
       {/* AI Insights */}
       <AIInsightsPanel />
@@ -222,7 +169,7 @@ export default async function DashboardPage() {
       {/* Main Grid */}
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Recent Orders */}
-        <Card className="lg:col-span-3">
+        {canViewOrders && <Card className="lg:col-span-3">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-lg">Recent Orders</CardTitle>
             <Button variant="ghost" size="sm" asChild>
@@ -269,10 +216,10 @@ export default async function DashboardPage() {
               </div>
             )}
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Recent Activity (Notifications) */}
-        <Card className="lg:col-span-2">
+        <Card className={canViewOrders ? "lg:col-span-2" : "lg:col-span-5"}>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-lg">Recent Activity</CardTitle>
             <Button variant="ghost" size="sm" asChild>

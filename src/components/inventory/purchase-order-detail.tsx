@@ -331,15 +331,15 @@ export function PurchaseOrderDetail({ po: initialPo, isAdmin }: PurchaseOrderDet
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-medium">{item.material?.name ?? "Unknown"}</p>
-                      <p className="text-xs text-muted-foreground font-mono">{item.material?.sku} · {formatCurrency(item.unit_price)}/{item.material?.unit ?? "unit"}{item.weight_kg != null ? ` · ${Number(item.weight_kg).toFixed(4)} kg/pc` : ""}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{item.material?.sku} · {formatCurrency(item.unit_price)}/{item.material?.unit ?? "unit"}</p>
                       {item.quantity_kg != null && (
-                        <p className="text-xs text-emerald-600">
-                          Ordered {Number(item.quantity_kg).toLocaleString("en-IN")} kg @ ₹{Number(item.price_per_kg ?? 0).toLocaleString("en-IN")}/kg = {item.quantity_ordered.toLocaleString("en-IN")} pcs · received in pcs
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Ordered {Number(item.quantity_kg).toLocaleString("en-IN")} kg · Estimated {item.quantity_ordered.toLocaleString("en-IN")} pieces
                         </p>
                       )}
                       {item.material?.circle_type === "ib" && item.ib_plate_price != null && (
-                        <p className="text-xs text-violet-600">
-                          IB price: {Number(item.weight_kg ?? 0).toFixed(4)} kg × ₹{Number(item.price_per_kg ?? 0).toLocaleString("en-IN")}/kg + ₹{Number(item.ib_plate_price).toLocaleString("en-IN")}/plate = {formatCurrency(item.unit_price)}/pc
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          IB plate {formatCurrency(Number(item.ib_plate_price))}/piece · Inventory cost {formatCurrency(item.unit_price)}/piece
                         </p>
                       )}
                     </div>
@@ -361,20 +361,23 @@ export function PurchaseOrderDetail({ po: initialPo, isAdmin }: PurchaseOrderDet
                     </div>
                   )}
                   {isCircle && (item.quantity_received > 0 || enteredReceiptQty > 0) && (
-                    <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-3">
+                    <div className="grid gap-3 rounded-xl border border-amber-200 bg-yellow-50/70 p-4 text-sm sm:grid-cols-3">
                       <div>
-                        <p className="text-muted-foreground">Estimated from PO</p>
-                        <p className="mt-0.5 font-semibold">{item.quantity_ordered.toLocaleString("en-IN")} pcs · {formatCurrency(estimatedAmount)}</p>
+                        <p className="text-xs text-muted-foreground">Estimated from PO</p>
+                        <p className="mt-1 font-semibold tabular-nums">{item.quantity_ordered.toLocaleString("en-IN")} pcs</p>
+                        <p className="text-xs text-muted-foreground">{formatCurrency(estimatedAmount)}</p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">{enteredReceiptQty > 0 ? "Actual after this receipt" : "Actual received"}</p>
-                        <p className="mt-0.5 font-semibold text-emerald-600">{projectedActualPieces.toLocaleString("en-IN")} pcs · {formatCurrency(projectedActualAmount)}</p>
+                        <p className="text-xs text-muted-foreground">{enteredReceiptQty > 0 ? "Actual after this receipt" : "Actual received"}</p>
+                        <p className="mt-1 font-semibold tabular-nums">{projectedActualPieces.toLocaleString("en-IN")} pcs</p>
+                        <p className="text-xs text-muted-foreground">{formatCurrency(projectedActualAmount)}</p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">Difference</p>
-                        <p className={`mt-0.5 font-semibold ${amountVariance === 0 ? "text-muted-foreground" : amountVariance > 0 ? "text-amber-600" : "text-blue-600"}`}>
-                          {projectedActualPieces - item.quantity_ordered > 0 ? "+" : ""}{(projectedActualPieces - item.quantity_ordered).toLocaleString("en-IN")} pcs · {amountVariance > 0 ? "+" : ""}{formatCurrency(amountVariance)}
+                        <p className="text-xs text-muted-foreground">Difference</p>
+                        <p className={`mt-1 font-semibold tabular-nums ${amountVariance === 0 ? "text-muted-foreground" : amountVariance > 0 ? "text-amber-800" : "text-blue-700"}`}>
+                          {projectedActualPieces - item.quantity_ordered > 0 ? "+" : ""}{(projectedActualPieces - item.quantity_ordered).toLocaleString("en-IN")} pcs
                         </p>
+                        <p className="text-xs text-muted-foreground">{amountVariance > 0 ? "+" : ""}{formatCurrency(amountVariance)}</p>
                       </div>
                     </div>
                   )}
@@ -399,7 +402,8 @@ export function PurchaseOrderDetail({ po: initialPo, isAdmin }: PurchaseOrderDet
                     const isCircleReceipt = !!mat?.circle_type
 
                     return (
-                      <div className="space-y-2 pt-1">
+                      <div className="space-y-4 rounded-xl border bg-muted/20 p-4">
+                        <h4 className="text-sm font-semibold">Receive {isCircleReceipt ? "actual pieces" : "stock"}</h4>
                         {linkedOrders.length > 0 && (
                           <div className="space-y-1">
                             <Label className="text-xs text-muted-foreground">For order</Label>
@@ -431,13 +435,13 @@ export function PurchaseOrderDetail({ po: initialPo, isAdmin }: PurchaseOrderDet
                               setReceiveBillNos((prev) => ({ ...prev, [item.id]: e.target.value }))
                             }
                             placeholder="e.g. INV-2451"
-                            className="h-9"
+                            className="h-11"
                           />
                         </div>
-                        <div className="flex items-end gap-2">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                           <div className="flex-1 space-y-1">
-                            <Label className="text-xs text-muted-foreground">
-                              Receiving today ({isCircleReceipt ? "actual pieces" : item.material?.unit ?? "units"})
+                            <Label>
+                              Quantity received today ({isCircleReceipt ? "pieces" : item.material?.unit ?? "units"})
                             </Label>
                             <Input
                               type="number"
@@ -449,12 +453,11 @@ export function PurchaseOrderDetail({ po: initialPo, isAdmin }: PurchaseOrderDet
                               onChange={(e) =>
                                 setReceiveQuantities((prev) => ({ ...prev, [item.id]: e.target.value }))
                               }
-                              className="h-9"
+                              className="h-11 text-base"
                             />
                           </div>
                           <Button
-                            size="sm"
-                            className="h-9"
+                            className="h-11 w-full sm:w-auto"
                             disabled={receivingItemId === item.id}
                             onClick={() => handleReceiveItem(item.id, item)}
                           >
@@ -462,8 +465,8 @@ export function PurchaseOrderDetail({ po: initialPo, isAdmin }: PurchaseOrderDet
                           </Button>
                         </div>
                         {isCircleReceipt && (
-                          <p className="text-xs text-muted-foreground">
-                            No piece cap. Enter the supplier&apos;s actual whole-piece count. Any difference from the estimate is sent for approval before inventory is updated.
+                          <p className="text-sm text-muted-foreground">
+                            Enter the actual piece count, even if it differs from the estimate. A difference needs approval before stock updates.
                           </p>
                         )}
                       </div>
