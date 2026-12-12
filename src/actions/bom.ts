@@ -46,7 +46,7 @@ export const getProducts = unstable_cache(
     })
   },
   ["bom-products"],
-  { tags: ["bom"], revalidate: 60 }
+  { tags: ["bom", "materials"], revalidate: 60 }
 )
 
 export async function getProduct(id: string) {
@@ -77,7 +77,7 @@ export async function getProduct(id: string) {
       return { ...data, bom_items: items }
     },
     [`bom-product-${id}`],
-    { tags: ["bom"], revalidate: 60 }
+    { tags: ["bom", "materials"], revalidate: 60 }
   )()
 }
 

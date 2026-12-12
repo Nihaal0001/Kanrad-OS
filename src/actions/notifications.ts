@@ -72,7 +72,8 @@ const _getDashboardStats = unstable_cache(
       { count: confirmedCount },
       { count: inProductionCount },
       { count: dueThisWeekCount },
-      { count: lowStockCount },
+      { count: overdueOrdersCount },
+      { data: firstMaterialPage, count: activeMaterialsCount },
       { data: recentOrders },
       { data: recentNotifications },
     ] = await Promise.all([
@@ -99,10 +100,17 @@ const _getDashboardStats = unstable_cache(
         .gte("deadline", todayIST()),
 
       supabase
-        .from("materials")
+        .from("orders")
         .select("id", { count: "exact", head: true })
+        .in("status", ["confirmed", "in_production"])
+        .lt("deadline", todayIST()),
+
+      supabase
+        .from("materials")
+        .select("id, current_stock, min_stock_level", { count: "exact" })
         .eq("is_active", true)
-        .filter("current_stock", "lte", "min_stock_level"),
+        .order("id")
+        .range(0, 999),
 
       supabase
         .from("orders")
@@ -120,6 +128,18 @@ const _getDashboardStats = unstable_cache(
         .limit(8),
     ])
 
+    const activeMaterials = [...(firstMaterialPage ?? [])]
+    for (let offset = activeMaterials.length; offset < (activeMaterialsCount ?? 0); offset += 1000) {
+      const { data, error } = await supabase
+        .from("materials")
+        .select("id, current_stock, min_stock_level")
+        .eq("is_active", true)
+        .order("id")
+        .range(offset, offset + 999)
+      if (error || !data?.length) break
+      activeMaterials.push(...data)
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const normalizedOrders = (recentOrders ?? []).map((o: any) => ({
       ...o,
@@ -131,7 +151,11 @@ const _getDashboardStats = unstable_cache(
       confirmedCount: confirmedCount ?? 0,
       inProductionCount: inProductionCount ?? 0,
       dueThisWeekCount: dueThisWeekCount ?? 0,
-      lowStockCount: lowStockCount ?? 0,
+      overdueOrdersCount: overdueOrdersCount ?? 0,
+      activeMaterialsCount: activeMaterials.length,
+      lowStockCount: activeMaterials.filter((material) =>
+        Number(material.current_stock) <= Number(material.min_stock_level)
+      ).length,
       recentOrders: normalizedOrders,
       recentNotifications: recentNotifications ?? [],
     }

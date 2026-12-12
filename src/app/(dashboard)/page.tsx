@@ -15,6 +15,7 @@ import Link from "@/components/portal/link"
 import { getDashboardStats } from "@/actions/notifications"
 import { getRolePermissions } from "@/actions/users"
 import { getCurrentProfile } from "@/lib/auth-context"
+import { calculateFactoryHealth } from "@/lib/factory-health"
 import { redirectTo } from "@/lib/portal/redirect"
 import { StatCard } from "@/components/shared/stat-card"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -92,6 +93,14 @@ export default async function DashboardPage() {
   const canViewOrders = profile?.role === "admin" || permissions.includes("orders")
   const canViewProduction = profile?.role === "admin" || permissions.includes("production")
   const canViewInventory = profile?.role === "admin" || permissions.includes("inventory")
+  const health = calculateFactoryHealth({
+    activeOrders: stats.activeOrdersCount,
+    overdueOrders: stats.overdueOrdersCount,
+    activeMaterials: stats.activeMaterialsCount,
+    lowStockMaterials: stats.lowStockCount,
+    includeOrders: canViewOrders,
+    includeInventory: canViewInventory,
+  })
 
   return (
     <div className="space-y-7">
@@ -101,6 +110,33 @@ export default async function DashboardPage() {
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{getGreeting()}, {firstName}</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">Here&apos;s what needs attention today.</p>
       </div>
+
+      {(canViewOrders || canViewInventory) && (
+        <section aria-label="Factory health" className="rounded-2xl border bg-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">Factory health</h2>
+              <p className="mt-1 text-sm text-muted-foreground">A snapshot of on-time orders and materials above minimum stock.</p>
+            </div>
+            <p className="text-3xl font-bold tabular-nums text-foreground">{health.score === null ? "—" : `${health.score}%`}</p>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Factory health"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={health.score ?? undefined}
+            className="mt-4 h-4 overflow-hidden rounded-full bg-yellow-100"
+          >
+            <div className="h-full rounded-full bg-brand-yellow transition-all" style={{ width: `${health.score ?? 0}%` }} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+            {canViewOrders && <span>On time: {stats.activeOrdersCount - stats.overdueOrdersCount} of {stats.activeOrdersCount} active orders</span>}
+            {canViewInventory && <span>Above minimum: {stats.activeMaterialsCount - stats.lowStockCount} of {stats.activeMaterialsCount} materials</span>}
+          </div>
+          {health.score === null && <p className="mt-2 text-sm text-muted-foreground">No active orders or materials yet.</p>}
+        </section>
+      )}
 
       {/* Only show measured, actionable information; the old score included fixed placeholder values. */}
       {(canViewOrders || canViewInventory) && <section aria-label="Needs attention" className="space-y-3">

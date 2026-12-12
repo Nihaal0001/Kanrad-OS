@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation"
 import Link from "@/components/portal/link"
-import { ArrowLeft, Pencil, Calculator, Package, AlertTriangle } from "lucide-react"
+import { ArrowLeft, Pencil, Calculator, Package } from "lucide-react"
 
 import { getProduct } from "@/actions/bom"
-import { bomUnitCost, bomQtyInStockUnit } from "@/lib/costing"
+import { bomUnitCost } from "@/lib/costing"
+import { BomStockPlanner } from "@/components/products/bom-stock-planner"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -48,12 +49,10 @@ export default async function ProductDetailPage({ params }: Props) {
     const costPerUnit = bomUnitCost(item.material, item.unit)
     const effectiveQty = item.qty_required * (1 + (item.wastage_pct ?? 0) / 100)
     const lineCost = effectiveQty * costPerUnit
-    const lowStock = item.material ? item.material.current_stock < bomQtyInStockUnit(item.qty_required, item.material, item.unit) : false
-    return { ...item, effectiveQty, lineCost, lowStock }
+    return { ...item, effectiveQty, lineCost }
   })
 
   const totalBomCost = bomLines.reduce((sum: number, l: { lineCost: number }) => sum + l.lineCost, 0)
-  const hasLowStock = bomLines.some((l: { lowStock: boolean }) => l.lowStock)
 
   return (
     <>
@@ -82,7 +81,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* BOM Table */}
-        <div className="lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -119,9 +118,6 @@ export default async function ProductDetailPage({ params }: Props) {
                               {line.material?.category_name && ` · ${line.material.category_name}`}
                             </p>
                           </div>
-                          {line.lowStock && (
-                            <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                          )}
                         </div>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{line.qty_required}</TableCell>
@@ -142,6 +138,7 @@ export default async function ProductDetailPage({ params }: Props) {
               </Table>
             </CardContent>
           </Card>
+          <BomStockPlanner lines={product.bom_items} />
         </div>
 
         {/* Sidebar */}
@@ -170,29 +167,6 @@ export default async function ProductDetailPage({ params }: Props) {
               </div>
             </CardContent>
           </Card>
-
-          {/* Stock Warnings */}
-          {hasLowStock && (
-            <Card className="border-amber-500/50">
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2 text-amber-600">
-                  <AlertTriangle className="h-4 w-4" />
-                  Low Stock Warning
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                {bomLines.filter((l: any) => l.lowStock).map((line: any) => (
-                  <div key={line.id} className="flex justify-between">
-                    <span>{line.material?.name}</span>
-                    <span className="text-amber-600 font-medium">
-                      {line.material?.current_stock} {line.unit} left
-                    </span>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
 
           {/* Notes */}
           {product.notes && (
