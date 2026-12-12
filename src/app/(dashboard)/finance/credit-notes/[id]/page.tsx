@@ -12,8 +12,8 @@ import { SubmitButton } from "@/components/shared/submit-button"
 
 const STATUS_STYLES: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
-  issued: "bg-blue-100 text-blue-700",
-  cancelled: "bg-red-100 text-red-600",
+  issued: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-200",
+  cancelled: "bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-200",
 }
 
 const STATUS_LABELS: Record<string, string> = {

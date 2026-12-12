@@ -67,7 +67,7 @@ export function EInvoiceButton({ invoiceId, invoiceNumber, status }: Props) {
         <DialogHeader>
           <div className="flex items-center gap-3">
             <DialogTitle>E-Invoice Payload</DialogTitle>
-            <Badge className="bg-amber-100 text-amber-700 text-xs">GST IRP Format</Badge>
+            <Badge className="bg-amber-100 text-amber-700 text-xs dark:bg-amber-500/15 dark:text-amber-200">GST IRP Format</Badge>
           </div>
           <p className="text-sm text-muted-foreground pt-1">
             {invoiceNumber} — Upload this JSON to the{" "}
@@ -111,7 +111,7 @@ export function EInvoiceButton({ invoiceId, invoiceNumber, status }: Props) {
           )}
         </div>
 
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
           <p className="font-semibold">Note — IRN generation steps:</p>
           <ol className="list-decimal list-inside space-y-0.5">
             <li>Copy this JSON payload</li>

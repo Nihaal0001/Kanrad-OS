@@ -9,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 const RISK_CONFIG = {
-  low: { icon: Shield, color: "text-emerald-600", bg: "bg-emerald-50", label: "Low Risk" },
-  medium: { icon: ShieldAlert, color: "text-amber-600", bg: "bg-amber-50", label: "Medium Risk" },
-  high: { icon: AlertTriangle, color: "text-red-500", bg: "bg-red-50", label: "High Risk" },
+  low: { icon: Shield, color: "text-emerald-600 dark:text-emerald-300", bg: "bg-emerald-50 dark:bg-emerald-500/10", label: "Low Risk" },
+  medium: { icon: ShieldAlert, color: "text-amber-700 dark:text-amber-300", bg: "bg-amber-50 dark:bg-amber-500/10", label: "Medium Risk" },
+  high: { icon: AlertTriangle, color: "text-red-600 dark:text-red-300", bg: "bg-red-50 dark:bg-red-500/10", label: "High Risk" },
 }
 
 interface OrderAISummaryProps {
@@ -42,7 +42,7 @@ export function OrderAISummary({ orderId }: OrderAISummaryProps) {
 
   if (!summary && !loading && !error) {
     return (
-      <Card className="border-dashed border-amber-200/60">
+      <Card className="border-dashed border-orange-200/60 dark:border-orange-500/30">
         <CardContent className="flex flex-col items-center gap-2 py-6">
           <Sparkles className="h-5 w-5 text-amber-500" />
           <Button
@@ -66,7 +66,7 @@ export function OrderAISummary({ orderId }: OrderAISummaryProps) {
   const RiskIcon = risk.icon
 
   return (
-    <Card className="border-amber-200/50 bg-gradient-to-br from-amber-50/30 to-background">
+    <Card className="border-orange-200/50 bg-gradient-to-br from-orange-50/30 to-background dark:border-orange-500/30 dark:from-orange-500/10 dark:to-card">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Sparkles className="h-4 w-4 text-amber-500" />

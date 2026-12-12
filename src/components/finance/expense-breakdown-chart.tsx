@@ -29,11 +29,11 @@ export function ExpenseBreakdownChart({ data }: ExpenseBreakdownChartProps) {
 
   // single-hue magnitude encoding — blue, stepped per surface (validated)
   const barColor = isDark ? "#3987e5" : "#2a78d6"
-  const textColor = isDark ? "#ffffff" : "#3c2a1e"
-  const mutedColor = isDark ? "#9ca3af" : "#6b7280"
-  const gridColor = isDark ? "#374151" : "#e5e7eb"
-  const tooltipBg = isDark ? "#1c1917" : "#ffffff"
-  const tooltipBorder = isDark ? "#374151" : "#e5e7eb"
+  const textColor = isDark ? "#f1f1f3" : "#3c2a1e"
+  const mutedColor = isDark ? "#afb0ba" : "#6b7280"
+  const gridColor = isDark ? "#41434c" : "#e5e7eb"
+  const tooltipBg = isDark ? "#292a31" : "#ffffff"
+  const tooltipBorder = isDark ? "#41434c" : "#e5e7eb"
 
   if (data.length === 0) {
     return (

@@ -78,7 +78,7 @@ export function DeactivateMaterialDialog({ material, onClose, onDone }: Props) {
           </div>
         )}
         {check && check.stockOnHand > 0 && (
-          <div role="status" className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <div role="status" className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{check.stockOnHand} in stock (about {formatCurrency(check.stockValue)}). The stock stays in your records as inactive stock.</p>
           </div>

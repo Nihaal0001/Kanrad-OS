@@ -57,15 +57,15 @@ export function ForecastingClient({ demand, inventory, sales, forecastCommoditie
   // so resolve explicit colors that stay legible on both light and dark backgrounds.
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
-  const axisColor = isDark ? "#e5e7eb" : "#1f2937"
-  const mutedColor = isDark ? "#9ca3af" : "#6b7280"
-  const gridColor = isDark ? "#3f3f46" : "#e5e7eb"
-  const tooltipBg = isDark ? "#1c1917" : "#ffffff"
-  const actualBar = isDark ? "#3b82f6" : "#2563eb"
-  const projectedBar = isDark ? "#93c5fd" : "#60a5fa"
-  // sales identity color (cyan) + amber moving average, per validated palette
-  const salesBar = "#0891b2"
-  const maLine = "#d97706"
+  const axisColor = isDark ? "#f1f1f3" : "#1f2937"
+  const mutedColor = isDark ? "#afb0ba" : "#6b7280"
+  const gridColor = isDark ? "#41434c" : "#e5e7eb"
+  const tooltipBg = isDark ? "#292a31" : "#ffffff"
+  const actualBar = isDark ? "#fb923c" : "#2563eb"
+  const projectedBar = isDark ? "#9ca3af" : "#60a5fa"
+  // In dark mode, orange highlights the primary series and gray separates the comparison.
+  const salesBar = isDark ? "#fb923c" : "#0891b2"
+  const maLine = isDark ? "#d1d5db" : "#d97706"
 
   const chartData = [
     ...demand.actuals.map(a => ({ ...a, type: "actual" as const })),

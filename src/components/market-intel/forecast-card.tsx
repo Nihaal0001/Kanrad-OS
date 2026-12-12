@@ -15,7 +15,7 @@ interface ForecastCardProps {
 }
 
 const STANCE_STYLES: Record<string, { label: string; cls: string }> = {
-  "buy-early": { label: "Consider buying early", cls: "bg-amber-500/10 text-amber-600 border-amber-500/20" },
+  "buy-early": { label: "Consider buying early", cls: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-300" },
   neutral: { label: "Neutral", cls: "bg-muted text-muted-foreground border-border" },
   wait: { label: "No rush to buy", cls: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20" },
 }
@@ -33,11 +33,11 @@ export function ForecastCard({ commodities }: ForecastCardProps) {
 
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
-  const textColor = isDark ? "#ffffff" : "#3c2a1e"
-  const mutedColor = isDark ? "#9ca3af" : "#6b7280"
-  const gridColor = isDark ? "#374151" : "#e5e7eb"
-  const tooltipBg = isDark ? "#1c1917" : "#ffffff"
-  const lineColor = isDark ? "#3987e5" : "#2a78d6"
+  const textColor = isDark ? "#f1f1f3" : "#3c2a1e"
+  const mutedColor = isDark ? "#afb0ba" : "#6b7280"
+  const gridColor = isDark ? "#41434c" : "#e5e7eb"
+  const tooltipBg = isDark ? "#292a31" : "#ffffff"
+  const lineColor = isDark ? "#fb923c" : "#2a78d6"
 
   function handleRun() {
     if (!commodityId) return

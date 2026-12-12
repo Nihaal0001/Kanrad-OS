@@ -44,7 +44,7 @@ function PctChip({ value, label }: { value: number | null; label: string }) {
 function Sparkline({ points }: { points: { price: number }[] }) {
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
-  const stroke = isDark ? "#3987e5" : "#2a78d6"
+  const stroke = isDark ? "#fb923c" : "#2a78d6"
 
   const recent = points.slice(-13) // ~1 year of monthly points
   if (recent.length < 2) return <span className="text-xs text-muted-foreground/40">—</span>

@@ -34,7 +34,7 @@ function Row({ p, today }: { p: UpcomingPayment; today: string }) {
       <div
         className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-          incoming ? "bg-emerald-500/10 text-emerald-600" : "bg-orange-500/10 text-orange-600"
+          incoming ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" : "bg-orange-500/10 text-orange-600 dark:text-orange-300"
         )}
       >
         {incoming ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
@@ -54,7 +54,7 @@ function Row({ p, today }: { p: UpcomingPayment; today: string }) {
       <p
         className={cn(
           "w-28 shrink-0 text-right text-sm font-semibold",
-          incoming ? "text-emerald-600" : "text-orange-600"
+          incoming ? "text-emerald-600 dark:text-emerald-300" : "text-orange-600 dark:text-orange-300"
         )}
       >
         {incoming ? "+" : "−"}

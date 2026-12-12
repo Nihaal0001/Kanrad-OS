@@ -103,9 +103,9 @@ export function PermissionsMatrix({ initialPermissions }: PermissionsMatrixProps
                         className={cn(
                           "inline-flex h-7 w-7 items-center justify-center rounded-md border text-xs font-semibold transition-all mx-auto",
                           locked && "cursor-not-allowed",
-                          enabled && !locked && "bg-emerald-100 border-emerald-300 text-emerald-700 hover:bg-emerald-200 hover:border-emerald-400",
-                          enabled && locked && "bg-emerald-100 border-emerald-300 text-emerald-700",
-                          !enabled && !locked && "bg-muted border-border text-muted-foreground/40 hover:bg-accent hover:text-foreground hover:border-border",
+                          enabled && !locked && "bg-emerald-100 border-emerald-300 text-emerald-700 hover:bg-emerald-200 hover:border-emerald-400 dark:bg-emerald-500/15 dark:border-emerald-500/40 dark:text-emerald-200 dark:hover:bg-emerald-500/25",
+                          enabled && locked && "bg-emerald-100 border-emerald-300 text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-500/40 dark:text-emerald-200",
+                          !enabled && !locked && "bg-muted border-border text-muted-foreground hover:bg-accent hover:text-foreground hover:border-border",
                           isPending && "opacity-50"
                         )}
                       >

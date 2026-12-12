@@ -53,7 +53,7 @@ export function ReversePurchaseBillButton({ billId, billNumber, receivedQuantity
           </DialogDescription>
         </DialogHeader>
         {receiptCount > 0 && (
-          <div role="alert" className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <div role="alert" className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               Stock was received against this bill&apos;s purchase order ({receivedQuantity} units in {receiptCount} receipt{receiptCount === 1 ? "" : "s"}).

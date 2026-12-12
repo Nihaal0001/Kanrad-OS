@@ -10,16 +10,16 @@ import { cn, todayIST } from "@/lib/utils"
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
-  confirmed: "bg-blue-500/15 text-blue-600 border-blue-500/20",
-  in_production: "bg-amber-500/15 text-amber-600 border-amber-500/20",
+  confirmed: "bg-blue-500/15 text-blue-600 border-blue-500/20 dark:text-blue-300",
+  in_production: "bg-amber-500/15 text-amber-600 border-amber-500/20 dark:text-amber-300",
 }
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const ATTENDANCE_COLORS: Record<string, string> = {
-  present: "bg-emerald-500/20 text-emerald-700",
-  absent: "bg-red-500/20 text-red-700",
-  half_day: "bg-amber-500/20 text-amber-700",
-  leave: "bg-purple-500/20 text-purple-700",
+  present: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-200",
+  absent: "bg-red-500/20 text-red-700 dark:text-red-200",
+  half_day: "bg-amber-500/20 text-amber-700 dark:text-amber-200",
+  leave: "bg-purple-500/20 text-purple-700 dark:text-purple-200",
 }
 
 type Order = {

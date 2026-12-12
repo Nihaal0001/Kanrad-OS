@@ -28,11 +28,11 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
 
-  const textColor = isDark ? "#ffffff" : "#3c2a1e"
-  const mutedColor = isDark ? "#9ca3af" : "#6b7280"
-  const gridColor = isDark ? "#374151" : "#e5e7eb"
-  const tooltipBg = isDark ? "#1c1917" : "#ffffff"
-  const tooltipBorder = isDark ? "#374151" : "#e5e7eb"
+  const textColor = isDark ? "#f1f1f3" : "#3c2a1e"
+  const mutedColor = isDark ? "#afb0ba" : "#6b7280"
+  const gridColor = isDark ? "#41434c" : "#e5e7eb"
+  const tooltipBg = isDark ? "#292a31" : "#ffffff"
+  const tooltipBorder = isDark ? "#41434c" : "#e5e7eb"
 
   if (data.every((d) => d.inflow === 0 && d.outflow === 0)) {
     return (

@@ -13,11 +13,11 @@ import { Badge } from "@/components/ui/badge"
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
-  received: "bg-blue-100 text-blue-700",
-  paid: "bg-emerald-100 text-emerald-700",
-  partially_paid: "bg-amber-100 text-amber-700",
-  overdue: "bg-red-100 text-red-700",
-  cancelled: "bg-gray-100 text-gray-500",
+  received: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-200",
+  paid: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200",
+  partially_paid: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200",
+  overdue: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-200",
+  cancelled: "bg-gray-100 text-gray-500 dark:bg-gray-500/15 dark:text-gray-300",
 }
 
 const STATUS_LABELS: Record<string, string> = {

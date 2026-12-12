@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -95,45 +96,45 @@
 
 .dark {
   --brand-orange: #fb923c;
-  --background: hsl(0 0% 7%);
-  --foreground: hsl(0 0% 92%);
+  --background: #17181c;
+  --foreground: #f1f1f3;
 
-  --card: hsl(0 0% 10%);
-  --card-foreground: hsl(0 0% 92%);
+  --card: #222329;
+  --card-foreground: #f1f1f3;
 
-  --popover: hsl(0 0% 10%);
-  --popover-foreground: hsl(0 0% 92%);
+  --popover: #292a31;
+  --popover-foreground: #f1f1f3;
 
   --primary: #fb923c;
-  --primary-foreground: hsl(0 0% 8%);
+  --primary-foreground: #1b1c20;
 
-  --secondary: hsl(0 0% 16%);
-  --secondary-foreground: hsl(0 0% 75%);
+  --secondary: #303138;
+  --secondary-foreground: #e5e5e8;
 
-  --muted: hsl(0 0% 16%);
-  --muted-foreground: hsl(0 0% 50%);
+  --muted: #2b2c33;
+  --muted-foreground: #afb0ba;
 
-  --accent: #422619;
-  --accent-foreground: #fdba74;
+  --accent: #38343a;
+  --accent-foreground: #ffbd83;
 
-  --destructive: hsl(0 65% 52%);
-  --destructive-foreground: hsl(0 0% 100%);
+  --destructive: #f87171;
+  --destructive-foreground: #1b1c20;
 
-  --success: hsl(142 40% 42%);
-  --success-foreground: hsl(0 0% 100%);
+  --success: #4ade80;
+  --success-foreground: #1b1c20;
 
-  --warning: hsl(38 85% 50%);
-  --warning-foreground: hsl(0 0% 8%);
+  --warning: #fbbf24;
+  --warning-foreground: #1b1c20;
 
-  --border: hsl(0 0% 18%);
-  --input: hsl(0 0% 18%);
+  --border: #41434c;
+  --input: #535560;
   --ring: #fb923c;
 
-  --sidebar: hsl(0 0% 5%);
-  --sidebar-foreground: hsl(40 20% 78%);
-  --sidebar-border: hsl(0 0% 12%);
-  --sidebar-accent: #422619;
-  --sidebar-accent-foreground: #fdba74;
+  --sidebar: #1b1c21;
+  --sidebar-foreground: #e1e2e6;
+  --sidebar-border: #3b3c44;
+  --sidebar-accent: #43352e;
+  --sidebar-accent-foreground: #ffbd83;
 }
 
 * {
@@ -201,15 +202,15 @@ body {
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: hsl(25 10% 28%);
+  background: #5a5c66;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: hsl(25 10% 38%);
+  background: #777985;
 }
 
 /* Selection color */
 ::selection {
-  background: #fff0a5;
+  background: #ffbd83;
   color: #20242c;
 }

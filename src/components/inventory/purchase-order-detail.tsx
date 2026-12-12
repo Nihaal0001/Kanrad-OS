@@ -361,7 +361,7 @@ export function PurchaseOrderDetail({ po: initialPo, isAdmin }: PurchaseOrderDet
                     </div>
                   )}
                   {isCircle && (item.quantity_received > 0 || enteredReceiptQty > 0) && (
-                    <div className="grid gap-3 rounded-xl border border-orange-200 bg-orange-50/70 p-4 text-sm sm:grid-cols-3">
+                    <div className="grid gap-3 rounded-xl border border-orange-200 bg-orange-50/70 p-4 text-sm dark:border-orange-500/30 dark:bg-orange-500/10 sm:grid-cols-3">
                       <div>
                         <p className="text-xs text-muted-foreground">Estimated from PO</p>
                         <p className="mt-1 font-semibold tabular-nums">{item.quantity_ordered.toLocaleString("en-IN")} pcs</p>

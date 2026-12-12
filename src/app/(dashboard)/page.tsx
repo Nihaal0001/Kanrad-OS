@@ -113,7 +113,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-7">
       {/* Greeting header */}
-      <div className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-100 via-orange-50 to-white px-5 py-6 sm:px-7 sm:py-8">
+      <div className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-100 via-orange-50 to-white px-5 py-6 dark:border-orange-500/30 dark:from-orange-950/50 dark:via-card dark:to-card sm:px-7 sm:py-8">
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Your workspace</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{getGreeting()}, {firstName}</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">Here&apos;s what needs attention today.</p>
@@ -134,7 +134,7 @@ export default async function DashboardPage() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={health.score ?? undefined}
-            className="mt-4 h-4 overflow-hidden rounded-full bg-orange-100"
+            className="mt-4 h-4 overflow-hidden rounded-full bg-orange-100 dark:bg-secondary"
           >
             <div className="h-full rounded-full bg-brand-orange transition-all" style={{ width: `${health.score ?? 0}%` }} />
           </div>
@@ -171,11 +171,11 @@ export default async function DashboardPage() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {canViewOrders && <Link href="/orders" className="flex items-center justify-between rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30">
-            <span className="flex items-center gap-3"><span className="rounded-lg bg-orange-100 p-2 text-primary"><CalendarClock className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Orders due this week</span><span className="text-xs text-muted-foreground">Review deadlines and progress</span></span></span>
+            <span className="flex items-center gap-3"><span className="rounded-lg bg-orange-100 p-2 text-primary dark:bg-orange-500/15"><CalendarClock className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Orders due this week</span><span className="text-xs text-muted-foreground">Review deadlines and progress</span></span></span>
             <span className="text-2xl font-bold tabular-nums">{stats.dueThisWeekCount}</span>
           </Link>}
           {canViewInventory && <Link href="/inventory?filter=low_stock" className="flex items-center justify-between rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30">
-            <span className="flex items-center gap-3"><span className="rounded-lg bg-orange-100 p-2 text-primary"><AlertTriangle className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Materials running low</span><span className="text-xs text-muted-foreground">Check stock and reorder</span></span></span>
+            <span className="flex items-center gap-3"><span className="rounded-lg bg-orange-100 p-2 text-primary dark:bg-orange-500/15"><AlertTriangle className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Materials running low</span><span className="text-xs text-muted-foreground">Check stock and reorder</span></span></span>
             <span className="text-2xl font-bold tabular-nums">{stats.lowStockCount}</span>
           </Link>}
         </div>

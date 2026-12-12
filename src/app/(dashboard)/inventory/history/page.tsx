@@ -67,13 +67,13 @@ export default async function InventoryHistoryPage({ searchParams }: HistoryPage
             <p className="text-2xl font-bold">{transactions.length}</p>
           </CardContent>
         </Card>
-        <Card className="text-center py-3 border-emerald-200 bg-emerald-500/5">
+        <Card className="text-center py-3 border-emerald-200 bg-emerald-500/5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
           <CardContent className="p-0">
             <p className="text-xs text-muted-foreground">Stock In</p>
             <p className="text-2xl font-bold text-emerald-600">+{totalIn.toLocaleString("en-IN")}</p>
           </CardContent>
         </Card>
-        <Card className="text-center py-3 border-red-200 bg-red-500/5">
+        <Card className="text-center py-3 border-red-200 bg-red-500/5 dark:border-red-500/30 dark:bg-red-500/10">
           <CardContent className="p-0">
             <p className="text-xs text-muted-foreground">Stock Out</p>
             <p className="text-2xl font-bold text-red-500">-{totalOut.toLocaleString("en-IN")}</p>

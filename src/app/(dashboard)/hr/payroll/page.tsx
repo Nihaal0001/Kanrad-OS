@@ -121,7 +121,7 @@ export default async function PayrollPage({ searchParams }: Props) {
                             </SubmitButton>
                           </form>
                         ) : (
-                          <Badge className="bg-emerald-100 text-emerald-700 text-xs font-medium">Paid</Badge>
+                          <Badge className="bg-emerald-100 text-emerald-700 text-xs font-medium dark:bg-emerald-500/15 dark:text-emerald-200">Paid</Badge>
                         )}
                         <a href={portalHref(portal, `/api/payslip/${p.id}/pdf`)} target="_blank" rel="noreferrer">
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground">
