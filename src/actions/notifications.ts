@@ -66,6 +66,8 @@ export async function markAllAsRead() {
 const _getDashboardStats = unstable_cache(
   async () => {
     const supabase = createAdminClient()
+    const today = todayIST()
+    const monthWindowStart = new Date(Date.parse(`${today}T00:00:00Z`) - 29 * 86400000).toISOString().slice(0, 10)
 
     const [
       { count: activeOrdersCount },
@@ -74,6 +76,8 @@ const _getDashboardStats = unstable_cache(
       { count: dueThisWeekCount },
       { count: overdueOrdersCount },
       { data: firstMaterialPage, count: activeMaterialsCount },
+      { data: firstTargetPage, count: productionTargetsCount },
+      { data: firstDueInvoicePage, count: dueInvoicesCount },
       { data: recentOrders },
       { data: recentNotifications },
     ] = await Promise.all([
@@ -97,18 +101,34 @@ const _getDashboardStats = unstable_cache(
         .select("id", { count: "exact", head: true })
         .in("status", ["confirmed", "in_production"])
         .lte("deadline", new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0])
-        .gte("deadline", todayIST()),
+        .gte("deadline", today),
 
       supabase
         .from("orders")
         .select("id", { count: "exact", head: true })
         .in("status", ["confirmed", "in_production"])
-        .lt("deadline", todayIST()),
+        .lt("deadline", today),
 
       supabase
         .from("materials")
         .select("id, current_stock, min_stock_level", { count: "exact" })
         .eq("is_active", true)
+        .order("id")
+        .range(0, 999),
+
+      supabase
+        .from("production_targets")
+        .select("id, daily_target_qty, actual_qty", { count: "exact" })
+        .gte("target_date", monthWindowStart)
+        .lte("target_date", today)
+        .order("id")
+        .range(0, 999),
+
+      supabase
+        .from("invoices")
+        .select("id, total_amount, amount_paid", { count: "exact" })
+        .not("status", "in", "(draft,cancelled)")
+        .lte("due_date", today)
         .order("id")
         .range(0, 999),
 
@@ -139,6 +159,30 @@ const _getDashboardStats = unstable_cache(
       if (error || !data?.length) break
       activeMaterials.push(...data)
     }
+    const productionTargets = [...(firstTargetPage ?? [])]
+    for (let offset = productionTargets.length; offset < (productionTargetsCount ?? 0); offset += 1000) {
+      const { data, error } = await supabase
+        .from("production_targets")
+        .select("id, daily_target_qty, actual_qty")
+        .gte("target_date", monthWindowStart)
+        .lte("target_date", today)
+        .order("id")
+        .range(offset, offset + 999)
+      if (error || !data?.length) break
+      productionTargets.push(...data)
+    }
+    const dueInvoices = [...(firstDueInvoicePage ?? [])]
+    for (let offset = dueInvoices.length; offset < (dueInvoicesCount ?? 0); offset += 1000) {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("id, total_amount, amount_paid")
+        .not("status", "in", "(draft,cancelled)")
+        .lte("due_date", today)
+        .order("id")
+        .range(offset, offset + 999)
+      if (error || !data?.length) break
+      dueInvoices.push(...data)
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const normalizedOrders = (recentOrders ?? []).map((o: any) => ({
@@ -156,12 +200,16 @@ const _getDashboardStats = unstable_cache(
       lowStockCount: activeMaterials.filter((material) =>
         Number(material.current_stock) <= Number(material.min_stock_level)
       ).length,
+      productionTargetQty: productionTargets.reduce((sum, target) => sum + Number(target.daily_target_qty ?? 0), 0),
+      productionActualQty: productionTargets.reduce((sum, target) => sum + Number(target.actual_qty ?? 0), 0),
+      dueInvoiceTotal: dueInvoices.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.total_amount ?? 0)), 0),
+      dueInvoicePaid: dueInvoices.reduce((sum, invoice) => sum + Math.max(0, Math.min(Number(invoice.amount_paid ?? 0), Number(invoice.total_amount ?? 0))), 0),
       recentOrders: normalizedOrders,
       recentNotifications: recentNotifications ?? [],
     }
   },
   ["dashboard-stats"],
-  { tags: ["dashboard", "orders", "materials"], revalidate: 60 }
+  { tags: ["dashboard", "orders", "materials", "production_targets", "finance", "invoices", "payments"], revalidate: 60 }
 )
 
 export async function getDashboardStats() {

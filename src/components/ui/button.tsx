@@ -12,7 +12,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-brand-yellow text-stone-950 shadow-sm hover:bg-yellow-300",
+          "bg-brand-orange text-stone-950 shadow-sm hover:bg-orange-400",
         secondary:
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         destructive:

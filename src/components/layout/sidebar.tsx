@@ -231,9 +231,9 @@ export function Sidebar({
         <div className="flex h-16 items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2 overflow-hidden text-sidebar-foreground">
             {collapsed ? (
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-yellow font-serif text-lg font-bold text-stone-950">K</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-orange font-serif text-lg font-bold text-stone-950">K</span>
             ) : (
-              <><span className="h-7 w-1.5 rounded-full bg-brand-yellow" aria-hidden="true" /><span className="font-serif text-xl font-bold tracking-widest">KANRAD</span></>
+              <><span className="h-7 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" /><span className="font-serif text-xl font-bold tracking-widest">KANRAD</span></>
             )}
           </Link>
           {onToggleCollapse && (

@@ -37,8 +37,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen bg-[#fffdf7] text-stone-950 lg:grid-cols-[minmax(340px,42%)_1fr]">
-      <section className="relative flex min-h-64 flex-col justify-between overflow-hidden bg-brand-yellow p-8 text-stone-950 sm:p-10 lg:min-h-screen lg:p-14">
+    <main className="grid min-h-screen bg-[#fffaf7] text-stone-950 lg:grid-cols-[minmax(340px,42%)_1fr]">
+      <section className="relative flex min-h-64 flex-col justify-between overflow-hidden bg-brand-orange p-8 text-stone-950 sm:p-10 lg:min-h-screen lg:p-14">
         <div className="pointer-events-none absolute -right-20 -top-20 hidden h-80 w-80 rounded-full border-[42px] border-white/25 lg:block" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-28 -left-24 hidden h-80 w-80 rounded-full border-[42px] border-white/20 lg:block" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
@@ -57,7 +57,7 @@ export default function LoginPage() {
       <section className="flex items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-sm">
           <div className="mb-8">
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-amber-800">{portal === "cooker" ? "Cookers" : "Houseware"} section</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-orange-800">{portal === "cooker" ? "Cookers" : "Houseware"} section</p>
             <h2 className="text-3xl font-bold tracking-tight">Sign in</h2>
             <p className="mt-2 text-sm text-stone-600">Use your Kanrad account to continue.</p>
           </div>
@@ -69,14 +69,14 @@ export default function LoginPage() {
               <label htmlFor="login-email" className="block text-sm font-semibold">Email address</label>
               <input id="login-email" type="email" autoComplete="email" required placeholder="you@kanrad.in"
                 value={email} onChange={(event) => setEmail(event.target.value)}
-                className="h-12 w-full rounded-lg border border-stone-300 bg-white px-4 text-sm text-stone-950 placeholder:text-stone-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700" />
+                className="h-12 w-full rounded-lg border border-stone-300 bg-white px-4 text-sm text-stone-950 placeholder:text-stone-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700" />
             </div>
             <div className="space-y-2">
               <label htmlFor="login-password" className="block text-sm font-semibold">Password</label>
               <div className="relative">
                 <input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required
                   value={password} onChange={(event) => setPassword(event.target.value)}
-                  className="h-12 w-full rounded-lg border border-stone-300 bg-white px-4 pr-12 text-sm text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700" />
+                  className="h-12 w-full rounded-lg border border-stone-300 bg-white px-4 pr-12 text-sm text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700" />
                 <button type="button" onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-stone-600 hover:text-stone-950"
                   aria-label={showPassword ? "Hide password" : "Show password"}>
@@ -85,7 +85,7 @@ export default function LoginPage() {
               </div>
             </div>
             <button type="submit" disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand-yellow px-4 text-sm font-bold text-stone-950 shadow-sm transition-colors hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-60">
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand-orange px-4 text-sm font-bold text-stone-950 shadow-sm transition-colors hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-60">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {loading ? "Signing in…" : "Sign in"}
             </button>

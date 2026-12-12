@@ -9,6 +9,7 @@ import {
   Package,
   FileText,
   ScanLine,
+  IndianRupee,
 } from "lucide-react"
 import Link from "@/components/portal/link"
 
@@ -93,30 +94,37 @@ export default async function DashboardPage() {
   const canViewOrders = profile?.role === "admin" || permissions.includes("orders")
   const canViewProduction = profile?.role === "admin" || permissions.includes("production")
   const canViewInventory = profile?.role === "admin" || permissions.includes("inventory")
+  const canViewCash = profile?.role === "admin" || permissions.includes("finance")
   const health = calculateFactoryHealth({
     activeOrders: stats.activeOrdersCount,
     overdueOrders: stats.overdueOrdersCount,
     activeMaterials: stats.activeMaterialsCount,
     lowStockMaterials: stats.lowStockCount,
+    productionTargetQty: stats.productionTargetQty,
+    productionActualQty: stats.productionActualQty,
+    dueInvoiceTotal: stats.dueInvoiceTotal,
+    dueInvoicePaid: stats.dueInvoicePaid,
     includeOrders: canViewOrders,
+    includeProduction: canViewProduction,
     includeInventory: canViewInventory,
+    includeCash: canViewCash,
   })
 
   return (
     <div className="space-y-7">
       {/* Greeting header */}
-      <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-yellow-100 via-amber-50 to-white px-5 py-6 sm:px-7 sm:py-8">
+      <div className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-100 via-orange-50 to-white px-5 py-6 sm:px-7 sm:py-8">
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Your workspace</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{getGreeting()}, {firstName}</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">Here&apos;s what needs attention today.</p>
       </div>
 
-      {(canViewOrders || canViewInventory) && (
+      {(canViewOrders || canViewProduction || canViewInventory || canViewCash) && (
         <section aria-label="Factory health" className="rounded-2xl border bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Factory health</h2>
-              <p className="mt-1 text-sm text-muted-foreground">A snapshot of on-time orders and materials above minimum stock.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Orders, production, inventory and collections—based on recorded ERP data.</p>
             </div>
             <p className="text-3xl font-bold tabular-nums text-foreground">{health.score === null ? "—" : `${health.score}%`}</p>
           </div>
@@ -126,15 +134,32 @@ export default async function DashboardPage() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={health.score ?? undefined}
-            className="mt-4 h-4 overflow-hidden rounded-full bg-yellow-100"
+            className="mt-4 h-4 overflow-hidden rounded-full bg-orange-100"
           >
-            <div className="h-full rounded-full bg-brand-yellow transition-all" style={{ width: `${health.score ?? 0}%` }} />
+            <div className="h-full rounded-full bg-brand-orange transition-all" style={{ width: `${health.score ?? 0}%` }} />
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-            {canViewOrders && <span>On time: {stats.activeOrdersCount - stats.overdueOrdersCount} of {stats.activeOrdersCount} active orders</span>}
-            {canViewInventory && <span>Above minimum: {stats.activeMaterialsCount - stats.lowStockCount} of {stats.activeMaterialsCount} materials</span>}
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {canViewOrders && <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5" title="Active orders that are not overdue">
+              <span className="flex items-center gap-2 text-sm"><ShoppingBag className="h-4 w-4 text-primary" />Orders</span>
+              <span className="font-semibold tabular-nums">{health.orderScore === null ? "—" : `${health.orderScore}%`}</span>
+            </div>}
+            {canViewProduction && <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5" title="Actual output divided by targets over the last 30 days">
+              <span className="flex items-center gap-2 text-sm"><Factory className="h-4 w-4 text-primary" />Production</span>
+              <span className="font-semibold tabular-nums">{health.productionScore === null ? "—" : `${health.productionScore}%`}</span>
+            </div>}
+            {canViewInventory && <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5" title="Active materials above their minimum stock level">
+              <span className="flex items-center gap-2 text-sm"><Package className="h-4 w-4 text-primary" />Inventory</span>
+              <span className="font-semibold tabular-nums">{health.stockScore === null ? "—" : `${health.stockScore}%`}</span>
+            </div>}
+            {canViewCash && <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5" title="Amount collected on customer invoices due by today; not a bank balance">
+              <span className="flex items-center gap-2 text-sm"><IndianRupee className="h-4 w-4 text-primary" />Cash</span>
+              <span className="font-semibold tabular-nums">{health.cashScore === null ? "—" : `${health.cashScore}%`}</span>
+            </div>}
           </div>
-          {health.score === null && <p className="mt-2 text-sm text-muted-foreground">No active orders or materials yet.</p>}
+          <p className="mt-3 text-xs text-muted-foreground">
+            {health.measuredCount} of {[canViewOrders, canViewProduction, canViewInventory, canViewCash].filter(Boolean).length} available measures included.
+            {" "}Production = actual output vs 30-day targets. Cash = collected share of due customer invoices, not bank balance. “—” means no data.
+          </p>
         </section>
       )}
 
@@ -146,11 +171,11 @@ export default async function DashboardPage() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {canViewOrders && <Link href="/orders" className="flex items-center justify-between rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30">
-            <span className="flex items-center gap-3"><span className="rounded-lg bg-yellow-100 p-2 text-primary"><CalendarClock className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Orders due this week</span><span className="text-xs text-muted-foreground">Review deadlines and progress</span></span></span>
+            <span className="flex items-center gap-3"><span className="rounded-lg bg-orange-100 p-2 text-primary"><CalendarClock className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Orders due this week</span><span className="text-xs text-muted-foreground">Review deadlines and progress</span></span></span>
             <span className="text-2xl font-bold tabular-nums">{stats.dueThisWeekCount}</span>
           </Link>}
           {canViewInventory && <Link href="/inventory?filter=low_stock" className="flex items-center justify-between rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30">
-            <span className="flex items-center gap-3"><span className="rounded-lg bg-yellow-100 p-2 text-primary"><AlertTriangle className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Materials running low</span><span className="text-xs text-muted-foreground">Check stock and reorder</span></span></span>
+            <span className="flex items-center gap-3"><span className="rounded-lg bg-orange-100 p-2 text-primary"><AlertTriangle className="h-5 w-5" /></span><span><span className="block text-sm font-semibold">Materials running low</span><span className="text-xs text-muted-foreground">Check stock and reorder</span></span></span>
             <span className="text-2xl font-bold tabular-nums">{stats.lowStockCount}</span>
           </Link>}
         </div>
