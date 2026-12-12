@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/config"
 import { getPortal } from "@/lib/portal/server"
+import { loginPortals, portalHome } from "@/lib/login-routing"
 
 export async function POST(request: NextRequest) {
   const { email, password } = await request.json()
@@ -27,20 +28,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 401 })
   }
 
-  const portal = await getPortal()
-  const { data: profile, error: profileError } = await supabase
-    .schema(portal === "cooker" ? "cooker" : "public")
+  const requestedPortal = await getPortal()
+  const lookup = (schema: "public" | "cooker") => supabase
+    .schema(schema)
     .from("profiles")
     .select("id")
     .eq("auth_id", signIn.user.id)
     .eq("is_active", true)
     .maybeSingle()
-  if (profileError || !profile) {
+  const [houseware, cooker] = await Promise.all([
+    requestedPortal === "cooker" ? Promise.resolve(null) : lookup("public"),
+    lookup("cooker"),
+  ])
+  if (houseware?.error || cooker.error) {
     await supabase.auth.signOut()
-    return NextResponse.json({ error: profileError
-      ? "Unable to verify section access. Please try again."
-      : `This account does not have access to ${portal === "cooker" ? "Cookers" : "Houseware"}.` }, { status: 403 })
+    return NextResponse.json({ error: "Unable to verify section access. Please try again." }, { status: 403 })
   }
 
-  return NextResponse.json({ ok: true })
+  const portals = loginPortals(!!houseware?.data, !!cooker.data, requestedPortal)
+  if (!portals.length) {
+    await supabase.auth.signOut()
+    return NextResponse.json({ error: "This account does not have access to either section." }, { status: 403 })
+  }
+
+  return NextResponse.json({ ok: true, portals, destination: portals.length === 1 ? portalHome(portals[0]) : null })
 }

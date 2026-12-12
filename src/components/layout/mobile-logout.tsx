@@ -1,16 +1,13 @@
 "use client"
 
-import { useRouter } from "@/lib/portal/navigation"
 import { LogOut } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 export function MobileLogout() {
-  const router = useRouter()
-
   async function handleLogout() {
     const supabase = createClient()
     await supabase.auth.signOut()
-    router.push("/auth/login")
+    window.location.replace(new URL("/auth/login", window.location.origin))
   }
 
   return (

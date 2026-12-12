@@ -156,7 +156,7 @@ function UserMenu({
           className="text-destructive focus:text-destructive cursor-pointer"
           onSelect={async () => {
             await fetch(href("/api/auth/logout"), { method: "POST" })
-            window.location.href = href("/auth/login")
+            window.location.replace(new URL("/auth/login", window.location.origin))
           }}
         >
           Log out

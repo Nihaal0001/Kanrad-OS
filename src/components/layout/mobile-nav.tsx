@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "@/components/portal/link"
-import { usePathname, useRouter } from "@/lib/portal/navigation"
+import { usePathname } from "@/lib/portal/navigation"
 import { LogOut } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
@@ -23,13 +23,12 @@ interface MobileNavProps {
 
 export function MobileNav({ open, onOpenChange, allowedPermissions }: MobileNavProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const items = getFilteredFlatNavItems(allowedPermissions)
 
   async function handleLogout() {
     const supabase = createClient()
     await supabase.auth.signOut()
-    router.push("/auth/login")
+    window.location.replace(new URL("/auth/login", window.location.origin))
     onOpenChange(false)
   }
 

@@ -53,9 +53,16 @@ export async function proxy(request: NextRequest) {
   const PUBLIC_API_ROUTES: string[] = ["/api/kiosk", "/api/cron", "/api/admin/revalidate", "/api/auth/login", "/api/auth/logout", "/api/health"]
   const isPublicApi = PUBLIC_API_ROUTES.some((r) => pathname.startsWith(r))
 
-  // Not logged in → redirect to login (except for auth routes, kiosk, portal, scan, print, and explicitly public API routes)
+  // All sections share one login URL; access is routed by active memberships after sign-in.
   if (!user && !pathname.startsWith("/auth") && !pathname.startsWith("/kiosk") && !pathname.startsWith("/portal") && !pathname.startsWith("/scan") && !pathname.startsWith("/print") && !pathname.startsWith("/not-authorized") && !isPublicApi) {
-    return NextResponse.redirect(new URL(`${base}/auth/login`, request.url))
+    return NextResponse.redirect(new URL("/auth/login", request.url))
+  }
+
+  const hasCookerAccess = async () => {
+    if (!user) return false
+    const { data, error } = await supabase.schema("cooker").from("profiles")
+      .select("id").eq("auth_id", user.id).eq("is_active", true).maybeSingle()
+    return !error && !!data
   }
 
   // Each portal admits only logins that have a profile in THAT portal, checked before any page or API
@@ -84,7 +91,12 @@ export async function proxy(request: NextRequest) {
       } catch {
         allowed = false
       }
-      if (!allowed) return NextResponse.redirect(new URL(`${base}/not-authorized`, request.url))
+      if (!allowed) {
+        if (!cooker && pathname === "/" && await hasCookerAccess()) {
+          return NextResponse.redirect(new URL(COOKER_PREFIX, request.url))
+        }
+        return NextResponse.redirect(new URL(`${base}/not-authorized`, request.url))
+      }
       supabaseResponse.cookies.set(cookieName, await makeAccessToken(user.id, portalName), {
         httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: ACCESS_TTL_SECONDS,
       })
@@ -110,8 +122,15 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Already logged in → redirect away from auth pages
+  // An existing Cooker-only session entered through the common login goes to Cookers.
   if (user && pathname.startsWith("/auth") && pathname !== "/auth/set-password") {
+    if (!cooker && pathname === "/auth/login") {
+      const { data: houseware, error } = await supabase.schema("public").from("profiles")
+        .select("id").eq("auth_id", user.id).eq("is_active", true).maybeSingle()
+      if (!error && !houseware && await hasCookerAccess()) {
+        return NextResponse.redirect(new URL(COOKER_PREFIX, request.url))
+      }
+    }
     return NextResponse.redirect(new URL(base || "/", request.url))
   }
 

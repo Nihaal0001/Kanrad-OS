@@ -1,5 +1,5 @@
 import { redirectTo } from "@/lib/portal/redirect"
-import { getPortal } from "@/lib/portal/server"
+import { getPortal, runInPortal } from "@/lib/portal/server"
 import { getUnreadCount } from "@/actions/notifications"
 import { getRolePermissions } from "@/actions/users"
 import { DashboardShell } from "@/components/layout/dashboard-shell"
@@ -45,13 +45,12 @@ export default async function DashboardLayout({
 
   const unreadCount = await unreadCountPromise
   const supabase = await createClient()
-  const { data: otherProfile } = await supabase
-    .schema(portal === "cooker" ? "public" : "cooker")
+  const { data: otherProfile } = await runInPortal(portal === "cooker" ? "houseware" : "cooker", () => supabase
     .from("profiles")
     .select("id")
     .eq("auth_id", user.id)
     .eq("is_active", true)
-    .maybeSingle()
+    .maybeSingle())
 
   return (
     <DashboardShell
