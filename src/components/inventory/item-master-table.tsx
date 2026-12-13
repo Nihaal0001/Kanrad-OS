@@ -12,6 +12,7 @@ import { applyCirclePricing } from "@/actions/inventory"
 import { downloadExcel } from "@/lib/export"
 import { CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
 import { toast } from "sonner"
+import { ItemPrice } from "@/components/inventory/item-price"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -34,9 +35,10 @@ import {
 interface ItemMasterTableProps {
   materials: MaterialWithCategory[]
   categories: Array<{ id: string; name: string }>
+  isAdmin: boolean
 }
 
-export function ItemMasterTable({ materials, categories }: ItemMasterTableProps) {
+export function ItemMasterTable({ materials, categories, isAdmin }: ItemMasterTableProps) {
   const router = useRouter()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
@@ -157,6 +159,7 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
               current_stock: m.current_stock,
               min_stock_level: m.min_stock_level ?? "",
               cost_per_unit: m.cost_per_unit ?? "",
+              item_price: m.item_price ?? "",
               supplier: m.supplier_name ?? "",
               notes: m.notes ?? "",
               is_active: m.is_active ? "Yes" : "No",
@@ -169,6 +172,7 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
               { key: "current_stock", label: "Current Stock" },
               { key: "min_stock_level", label: "Min Stock Level" },
               { key: "cost_per_unit", label: "Cost Per Unit (₹)" },
+              { key: "item_price", label: "Item Price (₹)" },
               { key: "supplier", label: "Supplier" },
               { key: "notes", label: "Notes" },
               { key: "is_active", label: "Active" },
@@ -219,6 +223,7 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
                 <TableHead>Name</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Unit</TableHead>
+                <TableHead>Item Price</TableHead>
                 <TableHead className="text-right">Weight (kg/pc)</TableHead>
                 <TableHead>Supplier</TableHead>
                 <TableHead className="w-[50px]">
@@ -250,6 +255,7 @@ export function ItemMasterTable({ materials, categories }: ItemMasterTableProps)
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{material.unit}</TableCell>
+                  <TableCell><ItemPrice id={material.id} price={material.item_price} canEdit={isAdmin} /></TableCell>
                   <TableCell className="text-right tabular-nums">
                     {material.weight_kg != null ? Number(material.weight_kg).toFixed(4) : "—"}
                   </TableCell>

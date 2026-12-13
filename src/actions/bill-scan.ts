@@ -84,6 +84,13 @@ async function confirmScannedBillImpl(input: ScannedBillPayload) {
   const p = parsed.data
   const admin = createAdminClient()
 
+  // This path uses the service role to book a bill, so enforce the same
+  // Master Inventory creation rule before any new material is inserted.
+  const { data: creatorProfile } = await supabase
+    .from("profiles").select("role, is_active").eq("auth_id", user.id).maybeSingle()
+  const mayCreateMaterial = user.id === "495f2f28-9a16-43bf-bc46-15cac6dcdb22"
+    && creatorProfile?.role === "admin" && creatorProfile?.is_active === true
+
   if (p.direction === "sales") {
     const invNo = p.invoice_number?.trim()
     if (invNo && !p.allowDuplicate) {
@@ -152,6 +159,7 @@ async function confirmScannedBillImpl(input: ScannedBillPayload) {
       const nameKey = nm.name.trim().toLowerCase()
       const found = bySku.get(skuKey) ?? byName.get(nameKey)
       if (found) { resolved.push(found); continue }
+      if (!mayCreateMaterial) throw new Error("Only Karthik's admin account can add items to Master Inventory.")
       const { data: created, error } = await admin
         .from("materials")
         .insert({

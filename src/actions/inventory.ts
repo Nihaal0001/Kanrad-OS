@@ -17,6 +17,8 @@ import {
 import { logAudit } from "@/actions/audit"
 import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
+const MASTER_CREATOR_AUTH_ID = "495f2f28-9a16-43bf-bc46-15cac6dcdb22"
+
 async function requireAdmin() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -257,6 +259,12 @@ export async function createMaterial(formData: MaterialFormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
+  const { data: creatorProfile } = await supabase
+    .from("profiles").select("role, is_active").eq("auth_id", user.id).maybeSingle()
+  if (user.id !== MASTER_CREATOR_AUTH_ID || creatorProfile?.role !== "admin" || creatorProfile?.is_active !== true) {
+    return { error: "Only Karthik's admin account can add items to Master Inventory." }
+  }
+
   // Strip the UI-only is_circle flag; clear circle fields if not a circle
   const { is_circle, opening_stock, ...rest } = validated
   const openingStock = opening_stock && opening_stock > 0 ? opening_stock : 0
@@ -362,6 +370,50 @@ export async function updateMaterial(id: string, formData: MaterialFormData) {
   })
 
   return { data }
+}
+
+export async function updateMaterialItemPrice(id: string, price: number | null) {
+  const auth = await requireAdmin()
+  if ("error" in auth) return { error: auth.error ?? "Admin access required" }
+  if (price !== null && (!Number.isFinite(price) || price < 0 || price > 9999999999.99)) {
+    return { error: "Enter a valid non-negative item price" }
+  }
+
+  const { data: before, error: readError } = await auth.supabase
+    .from("materials").select("name, item_price").eq("id", id).single()
+  if (readError || !before) return { error: "Material not found" }
+
+  const { data, error } = await auth.supabase
+    .from("materials").update({ item_price: price }).eq("id", id)
+    .select("id, name, item_price, item_price_updated_by, item_price_updated_at").single()
+  if (error || !data) return { error: error?.message ?? "Could not update item price" }
+
+  revalidateTag("materials", {})
+  revalidatePath("/inventory")
+  revalidatePath("/master-inventory")
+  revalidatePath(`/inventory/${id}`)
+  await logAudit({
+    entityType: "material",
+    entityId: id,
+    entityLabel: data.name,
+    action: "updated",
+    oldValues: { item_price: before.item_price },
+    newValues: { item_price: data.item_price },
+  })
+  return { data }
+}
+
+export async function getLastPurchasePrice(materialId: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: "Not authenticated" }
+  const { data: profile } = await supabase
+    .from("profiles").select("is_active").eq("auth_id", user.id).maybeSingle()
+  if (!profile || profile.is_active === false) return { error: "Not allowed" }
+  const { data, error } = await createAdminClient()
+    .rpc("last_po_material_price", { p_material_id: materialId })
+  if (error) return { error: error.message }
+  return { data: (data?.[0] ?? null) as { unit_price: number; price_per_kg: number | null; order_date: string } | null }
 }
 
 export async function zeroAllMaterialStock(secret?: string) {

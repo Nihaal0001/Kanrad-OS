@@ -27,6 +27,7 @@ interface Material {
 }
 
 interface Props {
+  canCreateMaterial: boolean
   materials: Material[]
   categories: Array<{ id: string; name: string }>
   suppliers: Array<{ id: string; name: string; gstin: string; state: string }>
@@ -40,7 +41,7 @@ function circleSize(text: string) {
   return m ? { dia: Number(m[1]), thick: Number(m[2]) } : null
 }
 
-export function AddStockForm({ materials, categories, suppliers }: Props) {
+export function AddStockForm({ materials, categories, suppliers, canCreateMaterial }: Props) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [askOpen, setAskOpen] = useState(false)
@@ -212,9 +213,9 @@ export function AddStockForm({ materials, categories, suppliers }: Props) {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label>Material</Label>
-              <button type="button" className="text-xs text-primary hover:underline" onClick={() => { setCreateNew(!createNew); setCircleKind("") }}>
+              {canCreateMaterial && <button type="button" className="text-xs text-primary hover:underline" onClick={() => { setCreateNew(!createNew); setCircleKind("") }}>
                 {createNew ? "Pick existing instead" : "Create new material"}
-              </button>
+              </button>}
             </div>
             {createNew ? (
               <div className="grid gap-2 sm:grid-cols-2">

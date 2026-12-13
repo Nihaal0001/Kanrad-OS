@@ -26,6 +26,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 type Direction = "purchase" | "sales"
 
 interface Props {
+  canCreateMaterial: boolean
   customers: Array<{ id: string; name: string; company: string | null }>
 }
 
@@ -134,7 +135,7 @@ async function shrinkImage(file: File): Promise<Blob> {
   throw new Error("Photo is too large even after shrinking — try a closer, cleaner shot.")
 }
 
-export function ScanBillWorkspace({ customers }: Props) {
+export function ScanBillWorkspace({ customers, canCreateMaterial }: Props) {
   const portalHref = usePortalHref()
   const router = useRouter()
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -541,9 +542,9 @@ export function ScanBillWorkspace({ customers }: Props) {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label>Material</Label>
-                        <button type="button" className="flex items-center gap-1 text-xs text-primary hover:underline" onClick={() => patch(l.key, { createNew: !l.createNew, confirmed: false })}>
+                        {canCreateMaterial && <button type="button" className="flex items-center gap-1 text-xs text-primary hover:underline" onClick={() => patch(l.key, { createNew: !l.createNew, confirmed: false })}>
                           <PackagePlus className="h-3 w-3" /> {l.createNew ? "Pick existing instead" : "Create new material"}
-                        </button>
+                        </button>}
                       </div>
                       {l.createNew ? (
                         <div className="grid gap-2 sm:grid-cols-[8rem_1fr_6rem]">

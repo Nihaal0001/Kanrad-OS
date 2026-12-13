@@ -128,6 +128,9 @@ export type Material = {
   current_stock: number
   min_stock_level: number
   cost_per_unit: number
+  item_price: number | null
+  item_price_updated_by: string | null
+  item_price_updated_at: string | null
   supplier_name: string | null
   supplier_contact: string | null
   location: string | null

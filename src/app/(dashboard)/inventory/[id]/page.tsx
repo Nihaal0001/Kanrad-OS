@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { StockLevelBar } from "@/components/inventory/stock-level-bar"
+import { ItemPrice } from "@/components/inventory/item-price"
 
 interface MaterialDetailPageProps {
   params: Promise<{ id: string }>
@@ -59,6 +60,12 @@ export default async function MaterialDetailPage({ params }: MaterialDetailPageP
       .eq("auth_id", user.id)
       .maybeSingle()
     isAdmin = profile?.role === "admin"
+  }
+  let priceEditorName: string | null = null
+  if (material.item_price_updated_by) {
+    const { data: editor } = await supabase.from("profiles")
+      .select("full_name").eq("auth_id", material.item_price_updated_by).maybeSingle()
+    priceEditorName = editor?.full_name ?? null
   }
 
   return (
@@ -117,6 +124,11 @@ export default async function MaterialDetailPage({ params }: MaterialDetailPageP
                   <dd className="mt-1 font-medium">
                     {formatCurrency(material.cost_per_unit)}
                   </dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-muted-foreground">Item Price</dt>
+                  <dd className="mt-1 font-medium"><ItemPrice id={material.id} price={material.item_price} canEdit={isAdmin} /></dd>
+                  {material.item_price_updated_at && <dd className="text-xs text-muted-foreground">Updated {new Date(material.item_price_updated_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{priceEditorName ? ` by ${priceEditorName}` : ""}</dd>}
                 </div>
                 <div>
                   <dt className="text-sm text-muted-foreground">Location</dt>

@@ -31,14 +31,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { StockLevelBar } from "@/components/inventory/stock-level-bar"
+import { ItemPrice } from "@/components/inventory/item-price"
 
 interface MaterialsTableProps {
   materials: MaterialWithCategory[]
   categories: Array<{ id: string; name: string }>
   initialShowLowStock?: boolean
+  isAdmin: boolean
 }
 
-export function MaterialsTable({ materials, categories, initialShowLowStock = false }: MaterialsTableProps) {
+export function MaterialsTable({ materials, categories, initialShowLowStock = false, isAdmin }: MaterialsTableProps) {
   const router = useRouter()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
@@ -210,6 +212,7 @@ export function MaterialsTable({ materials, categories, initialShowLowStock = fa
                 <TableHead>Unit</TableHead>
                 <TableHead className="text-right">Weight (kg/pc)</TableHead>
                 <TableHead className="text-right">Avg Cost</TableHead>
+                <TableHead>Item Price</TableHead>
                 <TableHead className="text-right">Stock Value</TableHead>
                 <TableHead className="w-[50px]">
                   <span className="sr-only">Actions</span>
@@ -286,6 +289,7 @@ export function MaterialsTable({ materials, categories, initialShowLowStock = fa
                       ? formatCurrency(material.cost_per_unit)
                       : "—"}
                   </TableCell>
+                  <TableCell><ItemPrice id={material.id} price={material.item_price} canEdit={isAdmin} /></TableCell>
                   <TableCell className="text-right tabular-nums font-semibold">
                     {stockValue(material) > 0 ? formatCurrency(stockValue(material)) : "—"}
                   </TableCell>

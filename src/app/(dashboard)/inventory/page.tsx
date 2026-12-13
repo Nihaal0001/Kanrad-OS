@@ -70,7 +70,7 @@ export default async function InventoryPage({ searchParams }: Props) {
             icon={IndianRupee}
           />
         </div>
-        <MaterialsTable materials={materials} categories={categories} initialShowLowStock={filter === "low_stock"} />
+        <MaterialsTable materials={materials} categories={categories} initialShowLowStock={filter === "low_stock"} isAdmin={profile?.role === "admin"} />
         </>
       )}
     </>

@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { AddStockForm } from "@/components/inventory/add-stock-form"
 
 export default async function AddStockPage() {
-  const { profile } = await getCurrentProfile()
+  const { user, profile } = await getCurrentProfile()
   const header = (
     <PageHeader
       title="Add Stock"
@@ -30,6 +30,7 @@ export default async function AddStockPage() {
     <>
       {header}
       <AddStockForm
+        canCreateMaterial={user?.id === "495f2f28-9a16-43bf-bc46-15cac6dcdb22"}
         materials={materials.map((m) => ({
           id: m.id as string,
           sku: m.sku as string,

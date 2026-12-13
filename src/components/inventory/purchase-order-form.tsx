@@ -9,8 +9,8 @@ import { Plus, Trash2, Loader2, Check, ShoppingCart } from "lucide-react"
 import { toast } from "sonner"
 
 import { purchaseOrderSchema, type PurchaseOrderFormData } from "@/lib/validators/inventory"
-import { createPurchaseOrder } from "@/actions/inventory"
-import { formatCurrency, friendlyError, cn, todayIST } from "@/lib/utils"
+import { createPurchaseOrder, getLastPurchasePrice } from "@/actions/inventory"
+import { formatCurrency, formatDate, friendlyError, cn, todayIST } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -172,6 +172,9 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
   const [circleKgInputs, setCircleKgInputs] = useState<Record<string, string>>({})
   const [circlePriceInputs, setCirclePriceInputs] = useState<Record<string, string>>({})
   const [circlePlateInputs, setCirclePlateInputs] = useState<Record<string, string>>({})
+  const [priceDates, setPriceDates] = useState<Record<string, string | null>>({})
+  const [priceLoading, setPriceLoading] = useState<Record<string, boolean>>({})
+  const priceRequests = useRef<Record<string, number>>({})
   const materialsMap = Object.fromEntries(materials.map((m) => [m.id, m]))
 
   const form = useForm<PurchaseOrderFormData>({
@@ -190,7 +193,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
       terms_of_delivery: "",
       mode_of_payment: "",
       order_ids: [],
-      items: [{ material_id: "", quantity_ordered: 0, unit_price: 0, order_unit: "pcs", weight_kg: null, quantity_kg: null, price_per_kg: null, ib_plate_price: null }],
+      items: [{ material_id: "", quantity_ordered: 0, unit_price: Number.NaN, order_unit: "pcs", weight_kg: null, quantity_kg: null, price_per_kg: null, ib_plate_price: null }],
     },
   })
 
@@ -402,20 +405,20 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                     value={item?.material_id || ""}
                     onChange={(id) => {
                       const m = materialsMap[id]
+                      const request = (priceRequests.current[field.id] ?? 0) + 1
+                      priceRequests.current[field.id] = request
+                      setPriceDates((current) => ({ ...current, [field.id]: null }))
+                      setPriceLoading((current) => ({ ...current, [field.id]: true }))
                       form.setValue(`items.${index}.material_id`, id, { shouldValidate: true })
-                      if (m) form.setValue(`items.${index}.unit_price`, m.cost_per_unit)
+                      form.setValue(`items.${index}.unit_price`, Number.NaN)
                       form.setValue(`items.${index}.weight_kg`, null)
                       setCircleKgInputs((current) => ({ ...current, [field.id]: "" }))
                       setCirclePlateInputs((current) => ({ ...current, [field.id]: "" }))
                       if (m && isCircleMaterial(m)) {
-                        const w = circleWeightFor(m)
-                        const suggestedPrice = m.circle_type !== "ib" && w && m.cost_per_unit > 0
-                          ? Math.round((m.cost_per_unit / w) * 100) / 100
-                          : null
                         form.setValue(`items.${index}.order_unit`, "kg")
                         form.setValue(`items.${index}.quantity_kg`, null)
-                        form.setValue(`items.${index}.price_per_kg`, suggestedPrice)
-                        setCirclePriceInputs((current) => ({ ...current, [field.id]: suggestedPrice == null ? "" : String(suggestedPrice) }))
+                        form.setValue(`items.${index}.price_per_kg`, null)
+                        setCirclePriceInputs((current) => ({ ...current, [field.id]: "" }))
                         form.setValue(`items.${index}.ib_plate_price`, null)
                         form.setValue(`items.${index}.quantity_ordered`, 0)
                         form.setValue(`items.${index}.unit_price`, 0)
@@ -426,6 +429,24 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                         setCirclePriceInputs((current) => ({ ...current, [field.id]: "" }))
                         form.setValue(`items.${index}.ib_plate_price`, null)
                       }
+                      void getLastPurchasePrice(id).then((result) => {
+                        if (priceRequests.current[field.id] !== request || form.getValues(`items.${index}.material_id`) !== id) return
+                        setPriceLoading((current) => ({ ...current, [field.id]: false }))
+                        if ("error" in result || !result.data) return
+                        const last = result.data
+                        const price = m && isCircleMaterial(m) ? last.price_per_kg : last.unit_price
+                        if (price == null) return
+                        if (m && isCircleMaterial(m)) {
+                          form.setValue(`items.${index}.price_per_kg`, Number(price), { shouldValidate: true })
+                          setCirclePriceInputs((current) => ({ ...current, [field.id]: String(price) }))
+                          recomputeCircle(index, { price_per_kg: Number(price) })
+                        } else {
+                          form.setValue(`items.${index}.unit_price`, Number(price), { shouldValidate: true })
+                        }
+                        setPriceDates((current) => ({ ...current, [field.id]: last.order_date }))
+                      }).catch(() => {
+                        if (priceRequests.current[field.id] === request) setPriceLoading((current) => ({ ...current, [field.id]: false }))
+                      })
                     }}
                   />
                   {mat?.circle_type === "ib" && (
@@ -527,6 +548,9 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                             value={circlePriceInputs[field.id] ?? (priceField.value == null ? "" : String(priceField.value))}
                             onBlur={priceField.onBlur}
                             onChange={(event) => {
+                              priceRequests.current[field.id] = (priceRequests.current[field.id] ?? 0) + 1
+                              setPriceLoading((current) => ({ ...current, [field.id]: false }))
+                              setPriceDates((current) => ({ ...current, [field.id]: null }))
                               const raw = event.target.value
                               setCirclePriceInputs((current) => ({ ...current, [field.id]: raw }))
                               const aluminiumPrice = raw === "" ? null : Number(raw)
@@ -538,16 +562,22 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                       )}
                     />
                   ) : (
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      className="h-11"
-                      placeholder="0.00"
-                      disabled={mat?.circle_type === "ib"}
-                      {...form.register(`items.${index}.unit_price`, { valueAsNumber: true })}
-                    />
+                    <Controller control={form.control} name={`items.${index}.unit_price`} render={({ field: priceField }) => (
+                      <Input
+                        ref={priceField.ref} name={priceField.name} onBlur={priceField.onBlur}
+                        type="number" min={0} step="0.01" className="h-11" placeholder="Price per unit"
+                        value={Number.isFinite(priceField.value) ? priceField.value : ""}
+                        onChange={(event) => {
+                          priceRequests.current[field.id] = (priceRequests.current[field.id] ?? 0) + 1
+                          setPriceLoading((current) => ({ ...current, [field.id]: false }))
+                          setPriceDates((current) => ({ ...current, [field.id]: null }))
+                          priceField.onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
+                        }}
+                      />
+                    )} />
                   )}
+                  {priceLoading[field.id] && <p className="text-xs text-muted-foreground">Looking up last PO price…</p>}
+                  {priceDates[field.id] && <p className="text-xs text-muted-foreground">Last purchased {formatDate(priceDates[field.id]!)}</p>}
                 </div>
 
                 <div className="flex min-h-11 flex-col items-start justify-center text-sm font-medium tabular-nums sm:items-end">
@@ -584,7 +614,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => append({ material_id: "", quantity_ordered: 0, unit_price: 0, order_unit: "pcs", weight_kg: null, quantity_kg: null, price_per_kg: null, ib_plate_price: null })}
+            onClick={() => append({ material_id: "", quantity_ordered: 0, unit_price: Number.NaN, order_unit: "pcs", weight_kg: null, quantity_kg: null, price_per_kg: null, ib_plate_price: null })}
           >
             <Plus className="h-4 w-4" />
             Add Material
