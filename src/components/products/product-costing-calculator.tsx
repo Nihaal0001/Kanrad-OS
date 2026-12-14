@@ -36,7 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
-import { bomUnitCost } from "@/lib/costing"
+import { bomUnitCost, savedItemPrice } from "@/lib/costing"
 import { saveProductCosting } from "@/actions/bom"
 
 const ALU_CIRCLE_RE = /^alu\s*circle/i
@@ -59,6 +59,7 @@ interface MaterialLine {
     name: string
     sku: string
     cost_per_unit: number
+    item_price?: number | null
     unit: string
     current_stock: number
     category_name?: string | null
@@ -147,7 +148,7 @@ export function ProductCostingCalculator({
 
         const hasPrice = pricingMode === "market" && isCircle
           ? marketAluPriceNum > 0 && marketCost !== null
-          : actualRate > 0
+          : savedItemPrice(mat) != null || actualRate > 0
 
         const lineCost = pricingMode === "market" && marketCost !== null
           ? marketCost
@@ -241,7 +242,7 @@ export function ProductCostingCalculator({
                   {unpriced.length} material{unpriced.length > 1 ? "s" : ""} missing price
                 </p>
                 <p className="text-amber-600/80">
-                  Set <code className="text-xs bg-amber-500/20 px-1 rounded">cost_per_unit</code> in{" "}
+                  Set <span className="text-xs bg-amber-500/20 px-1 rounded">Item Price</span> in{" "}
                   <Link href="/inventory" className="underline underline-offset-2">Master Inventory</Link> for:
                   {" "}{unpriced.map((l) => l.material?.name ?? "Unknown").join(", ")}
                 </p>

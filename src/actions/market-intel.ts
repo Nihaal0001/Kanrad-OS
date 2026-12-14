@@ -171,7 +171,7 @@ export const getBomCostImpact = unstable_cache(
       .select(
         `id, product_sku, product_name,
          items:bom_items(qty_required, wastage_pct,
-           material:materials(cost_per_unit, category:material_categories(name)))`
+           material:materials(cost_per_unit, item_price, category:material_categories(name)))`
       )
       .eq("is_active", true)
 

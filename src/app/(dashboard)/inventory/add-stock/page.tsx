@@ -38,6 +38,7 @@ export default async function AddStockPage() {
           unit: m.unit as string,
           currentStock: Number(m.current_stock) || 0,
           cost: Number(m.cost_per_unit) || 0,
+          itemPrice: m.item_price == null ? null : Number(m.item_price),
           supplierName: (m.supplier_name as string | null) ?? "",
           circleType: (m.circle_type as "ib" | "non_ib" | null) ?? null,
           isCircle: isCircleMaterial(m as CircleCostable),

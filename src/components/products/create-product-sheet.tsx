@@ -1,6 +1,6 @@
 "use client"
 
-import { bomUnitCost, circlePieceWeightKg, defaultBomUnit } from "@/lib/costing"
+import { bomUnitCost, circlePieceWeightKg, defaultBomUnit, effectiveCostPerUnit, savedItemPrice } from "@/lib/costing"
 import { useState, useTransition } from "react"
 import { useRouter } from "@/lib/portal/navigation"
 import { useForm, useFieldArray } from "react-hook-form"
@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
-type MaterialOption = Pick<Material, "id" | "name" | "sku" | "cost_per_unit" | "unit" | "weight_kg" | "circle_type" | "diameter_mm" | "thickness_mm">
+type MaterialOption = Pick<Material, "id" | "name" | "sku" | "cost_per_unit" | "item_price" | "unit" | "weight_kg" | "circle_type" | "diameter_mm" | "thickness_mm">
 
 interface Props {
   materials: MaterialOption[]
@@ -213,11 +213,11 @@ export function CreateProductSheet({ materials }: Props) {
                               <SelectItem key={m.id} value={m.id}>
                                 <span className="font-mono text-xs mr-2">{m.sku}</span>
                                 {m.name}
-                                {m.cost_per_unit > 0 && (
+                                {(savedItemPrice(m) != null || effectiveCostPerUnit(m) > 0) && (
                                   <span className="ml-2 text-xs text-muted-foreground">
                                     {circlePieceWeightKg(m)
                                       ? `₹${bomUnitCost(m, "pcs").toFixed(2)}/pc`
-                                      : `₹${m.cost_per_unit}/${m.unit}`}
+                                      : `₹${effectiveCostPerUnit(m)}/${m.unit}`}
                                   </span>
                                 )}
                               </SelectItem>

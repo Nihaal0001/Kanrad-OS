@@ -2,14 +2,21 @@ import { CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
 
 export interface CostableMaterial {
   cost_per_unit: number
+  item_price?: number | null
+}
+
+/** A manually maintained price, per stock unit; zero is a valid explicit price. */
+export function savedItemPrice(mat: Pick<CostableMaterial, "item_price"> | null | undefined): number | null {
+  const price = mat?.item_price
+  return price != null && Number.isFinite(Number(price)) && Number(price) >= 0 ? Number(price) : null
 }
 
 /**
- * The price BOM/product costing should use for a material — its stored
- * weighted-average cost per unit.
+ * Current planning price: the item's saved price, otherwise weighted-average
+ * cost. Never write this default into historical transactions or stock batches.
  */
 export function effectiveCostPerUnit(mat: CostableMaterial | null | undefined): number {
-  return mat?.cost_per_unit ?? 0
+  return savedItemPrice(mat) ?? mat?.cost_per_unit ?? 0
 }
 
 /** Value of what's on hand: stock × weighted-average cost (negative stock counts as zero). */
@@ -27,6 +34,7 @@ export interface CircleCostable {
   name?: string | null
   unit?: string | null
   cost_per_unit: number
+  item_price?: number | null
   circle_type?: "ib" | "non_ib" | null
   weight_kg?: number | null
   diameter_mm?: number | null
@@ -116,4 +124,19 @@ export function circleLineFromKg(kg: number, pricePerKg: number, weightPerPiece:
 /** IB circle price per piece = utensil weight x aluminium price per kg + IB plate price. */
 export function ibCircleUnitPrice(weightKg: number, pricePerKg: number, ibPlatePrice: number) {
   return Math.round((weightKg * pricePerKg + ibPlatePrice) * 100) / 100
+}
+
+/** Translate a saved stock-unit price into the kg rate used by circle POs.
+ * A pcs-stocked IB circle price includes its plate, so subtract the entered
+ * plate component before converting; otherwise the plate would be charged twice.
+ */
+export function itemPricePerKg(mat: CircleCostable | null | undefined, ibPlatePrice = 0): number | null {
+  const price = savedItemPrice(mat)
+  if (!mat || price == null) return null
+  if (mat.unit === "kg") return price
+  const weight = circleWeightFor(mat)
+  if (!weight || weight <= 0) return null
+  const aluminiumPerPiece = price - (mat.circle_type === "ib" ? ibPlatePrice : 0)
+  if (aluminiumPerPiece < 0) return null
+  return Math.round((aluminiumPerPiece / weight) * 100) / 100
 }

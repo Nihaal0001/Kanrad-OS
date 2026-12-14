@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 
 import { calculateCircleWeight, CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
-import { circleLineFromKg, circleWeightFor, effectiveCostPerUnit, ibCircleUnitPrice, isCircleMaterial, stockValue } from "@/lib/costing"
+import { bomUnitCost, circleLineFromKg, circleWeightFor, effectiveCostPerUnit, ibCircleUnitPrice, isCircleMaterial, itemPricePerKg, savedItemPrice, stockValue } from "@/lib/costing"
 
 test("circle weight = dia x dia x thickness x factor (non-IB)", () => {
   const w = calculateCircleWeight(272, 2.4, "Nonstick")
@@ -52,4 +52,50 @@ test("a circle is recognised by type or by a NxT name", () => {
   assert.equal(isCircleMaterial({ name: "Carton Box", cost_per_unit: 0 }), false)
   assert.equal(isCircleMaterial({ name: "anything", cost_per_unit: 0, circle_type: "ib" }), true)
   assert.ok(Math.abs((circleWeightFor({ name: "272X2.4", cost_per_unit: 0 }) ?? 0) - 0.3777) < 0.001)
+})
+
+test("a saved item price overrides average cost for every current BOM calculation", () => {
+  const material = { cost_per_unit: 10, item_price: 25, unit: "pcs" }
+  assert.equal(effectiveCostPerUnit(material), 25)
+  assert.equal(bomUnitCost(material, "pcs"), 25)
+  assert.equal(3 * bomUnitCost(material, "pcs"), 75)
+  assert.equal(8 * bomUnitCost(material, "pcs"), 200)
+  assert.equal(material.cost_per_unit, 10, "planning must not overwrite valuation cost")
+  assert.equal(stockValue({ ...material, current_stock: 4 }), 40)
+})
+
+test("blank prices fall back to cost, but an explicit zero is used", () => {
+  assert.equal(effectiveCostPerUnit({ cost_per_unit: 10, item_price: null }), 10)
+  assert.equal(effectiveCostPerUnit({ cost_per_unit: 10, item_price: 0 }), 0)
+  assert.equal(bomUnitCost({ cost_per_unit: 10, item_price: 0 }, "pcs"), 0)
+  assert.equal(savedItemPrice({ item_price: Number.NaN }), null)
+  assert.equal(savedItemPrice({ item_price: -1 }), null)
+  assert.equal(savedItemPrice(undefined), null)
+})
+
+test("kg-stocked circle BOMs use the saved kg price with the existing weight conversion", () => {
+  const material = { unit: "kg", cost_per_unit: 200, item_price: 300, weight_kg: 0.5 }
+  assert.equal(bomUnitCost(material, "pcs"), 150)
+  assert.equal(bomUnitCost(material, "kg"), 300)
+  assert.equal(itemPricePerKg(material), 300)
+})
+
+test("pcs-stocked circles convert a saved piece price to the PO kg rate", () => {
+  const material = { unit: "pcs", circle_type: "non_ib" as const, cost_per_unit: 100, item_price: 150, weight_kg: 0.5 }
+  const rate = itemPricePerKg(material)!
+  assert.equal(rate, 300)
+  assert.equal(bomUnitCost(material, "pcs"), 150)
+  assert.deepEqual(circleLineFromKg(10, rate, 0.5), { pieces: 20, unitPrice: 150, lineAmount: 3000 })
+  assert.equal(itemPricePerKg({ ...material, item_price: null }), null)
+  assert.equal(itemPricePerKg({ ...material, weight_kg: null }), null)
+})
+
+test("IB plate is subtracted before deriving aluminium rate from a saved piece price", () => {
+  const material = { unit: "pcs", circle_type: "ib" as const, cost_per_unit: 90, item_price: 105, weight_kg: 0.4 }
+  const rate = itemPricePerKg(material, 5)!
+  assert.equal(rate, 250)
+  assert.equal(ibCircleUnitPrice(0.4, rate, 5), 105)
+  assert.equal(ibCircleUnitPrice(0.4, itemPricePerKg(material, 9)!, 9), 105)
+  assert.equal(itemPricePerKg(material, 110), null, "a plate larger than the saved total cannot produce a valid aluminium rate")
+  assert.equal(itemPricePerKg({ ...material, item_price: 0 }, 0), 0)
 })

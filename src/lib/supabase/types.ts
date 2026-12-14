@@ -100,7 +100,7 @@ export type BomItem = {
 }
 
 export type BomItemWithMaterial = BomItem & {
-  material: (Pick<Material, "id" | "name" | "sku" | "cost_per_unit" | "unit" | "current_stock"> & {
+  material: (Pick<Material, "id" | "name" | "sku" | "cost_per_unit" | "item_price" | "unit" | "current_stock"> & {
     category_name?: string | null
   }) | null
 }

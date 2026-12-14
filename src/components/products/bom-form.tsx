@@ -11,7 +11,7 @@ import { bomSchema, type BomFormData } from "@/lib/validators/bom"
 import { createProduct, updateProduct } from "@/actions/bom"
 import type { BomDetail, Material } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
-import { bomUnitCost, circlePieceWeightKg, defaultBomUnit } from "@/lib/costing"
+import { bomUnitCost, circlePieceWeightKg, defaultBomUnit, effectiveCostPerUnit } from "@/lib/costing"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 
-type MaterialOption = Pick<Material, "id" | "name" | "sku" | "cost_per_unit" | "unit" | "current_stock" | "weight_kg" | "circle_type" | "diameter_mm" | "thickness_mm"> & {
+type MaterialOption = Pick<Material, "id" | "name" | "sku" | "cost_per_unit" | "item_price" | "unit" | "current_stock" | "weight_kg" | "circle_type" | "diameter_mm" | "thickness_mm"> & {
   category_id?: string | null
   category_name?: string | null
 }
@@ -147,7 +147,7 @@ function MaterialCombobox({ materials, value, categoryFilter, onChange }: Materi
                   <span className="text-xs text-muted-foreground">
                     {circlePieceWeightKg(m)
                       ? `₹${bomUnitCost(m, "pcs").toFixed(2)}/pc`
-                      : `₹${m.cost_per_unit}/${m.unit}`}
+                      : `₹${effectiveCostPerUnit(m)}/${m.unit}`}
                     {m.category_name && <span className="ml-2">· {m.category_name}</span>}
                   </span>
                 </span>

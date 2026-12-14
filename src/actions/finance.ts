@@ -507,10 +507,11 @@ export async function getOrderCosting(orderId: string) {
 
   // Material cost from the product's BOM × quantity ordered, priced per
   // material at this order's own PO price where one exists, else the
-  // material's general effective price (last PO price, else max price).
+  // material's current planning price. Once a costing has been saved, keep
+  // its existing average-cost fallback instead of applying a later master price.
   const bomMaterials = await getMaterialsForOrders([orderId])
   const materialBreakdown = bomMaterials.map((m) => {
-    const unitPrice = orderPoPrices.get(m.id) ?? effectiveCostPerUnit(m)
+    const unitPrice = orderPoPrices.get(m.id) ?? (costing ? m.cost_per_unit ?? 0 : effectiveCostPerUnit(m))
     const isOrderPrice = orderPoPrices.has(m.id)
     return {
       id: m.id,

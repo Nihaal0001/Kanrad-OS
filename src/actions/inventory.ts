@@ -2,7 +2,8 @@
 
 import { billDueDateFromToday, todayIST } from "@/lib/payment-terms"
 import { bomQtyInStockUnit, circleLineFromKg, circleWeightFor, isCircleMaterial, type CircleCostable } from "@/lib/costing"
-import { revalidatePath, revalidateTag } from "next/cache"
+import { revalidatePath, revalidateTag, updateTag } from "next/cache"
+import { revalidatePortalPath } from "@/lib/portal/revalidate"
 import { unstable_cache } from "@/lib/portal/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -388,10 +389,13 @@ export async function updateMaterialItemPrice(id: string, price: number | null) 
     .select("id, name, item_price, item_price_updated_by, item_price_updated_at").single()
   if (error || !data) return { error: error?.message ?? "Could not update item price" }
 
-  revalidateTag("materials", {})
-  revalidatePath("/inventory")
-  revalidatePath("/master-inventory")
-  revalidatePath(`/inventory/${id}`)
+  updateTag("materials")
+  updateTag("bom")
+  await revalidatePortalPath("/inventory")
+  await revalidatePortalPath("/master-inventory")
+  await revalidatePortalPath(`/inventory/${id}`)
+  await revalidatePortalPath("/products", "layout")
+  await revalidatePortalPath("/inventory/purchase-orders/new")
   await logAudit({
     entityType: "material",
     entityId: id,
@@ -410,10 +414,16 @@ export async function getLastPurchasePrice(materialId: string) {
   const { data: profile } = await supabase
     .from("profiles").select("is_active").eq("auth_id", user.id).maybeSingle()
   if (!profile || profile.is_active === false) return { error: "Not allowed" }
+  const { data: material, error: materialError } = await supabase
+    .from("materials").select("item_price").eq("id", materialId).single()
+  if (materialError) return { error: materialError.message }
+  // A saved master price takes precedence, even if there has never been a PO.
+  // Read it freshly so cached pickers cannot apply an older default.
+  if (material.item_price != null) return { data: null, item_price: Number(material.item_price) }
   const { data, error } = await createAdminClient()
     .rpc("last_po_material_price", { p_material_id: materialId })
   if (error) return { error: error.message }
-  return { data: (data?.[0] ?? null) as { unit_price: number; price_per_kg: number | null; order_date: string } | null }
+  return { data: (data?.[0] ?? null) as { unit_price: number; price_per_kg: number | null; order_date: string } | null, item_price: null }
 }
 
 export async function zeroAllMaterialStock(secret?: string) {

@@ -6,7 +6,7 @@ import { AlertTriangle, Lock } from "lucide-react"
 import { toast } from "sonner"
 
 import { createPurchaseOrder } from "@/actions/inventory"
-import { circleLineFromKg, circleWeightFor } from "@/lib/costing"
+import { circleLineFromKg, circleWeightFor, effectiveCostPerUnit, itemPricePerKg, savedItemPrice } from "@/lib/costing"
 import { formatCurrency, friendlyError, todayIST } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,6 +35,7 @@ export interface ShortageMaterial {
   unit: string
   shortage: number
   cost_per_unit: number
+  item_price?: number | null
   circle_type?: "ib" | "non_ib" | null
   weight_kg?: number | null
   diameter_mm?: number | null
@@ -63,6 +64,7 @@ interface RowState {
   orderDate: string
   expectedDate: string
   price: number
+  priceEdited: boolean
   aluminiumPricePerKg: number
   ibPlatePrice: number
   quantity: number
@@ -84,7 +86,8 @@ function initialRow(s: ShortageMaterial): RowState {
     supplierId: "",
     orderDate: todayIST(),
     expectedDate: "",
-    price: s.cost_per_unit,
+    price: effectiveCostPerUnit(s),
+    priceEdited: false,
     aluminiumPricePerKg: isCircle && s.circle_type !== "ib" && circleWeight && s.cost_per_unit > 0
       ? Math.round((s.cost_per_unit / circleWeight) * 100) / 100
       : 0,
@@ -112,12 +115,29 @@ export function OrderShortagePO({ orderId, shortages, suppliers }: OrderShortage
 
   if (shortages.length === 0) return null
 
+  function currentRow(s: ShortageMaterial) {
+    const row = rows[s.id] ?? initialRow(s)
+    if (row.priceEdited) return row
+    const price = effectiveCostPerUnit(s)
+    const weight = circleWeightFor(s)
+    return { ...row, price,
+      aluminiumPricePerKg: savedItemPrice(s) != null ? itemPricePerKg(s, row.ibPlatePrice) ?? 0
+        : s.circle_type !== "ib" && weight && price > 0 ? Math.round(price / weight * 100) / 100 : row.aluminiumPricePerKg,
+    }
+  }
+
   function updateRow(id: string, patch: Partial<RowState>) {
-    setRows((r) => ({ ...r, [id]: { ...r[id], ...patch } }))
+    setRows((r) => {
+      const material = shortages.find(s => s.id === id)
+      if (!material) return r
+      return { ...r, [id]: { ...(r[id] ?? initialRow(material)), ...patch,
+        ...("price" in patch || "aluminiumPricePerKg" in patch ? { priceEdited: true } : {}),
+      } }
+    })
   }
 
   async function handleOrder(s: ShortageMaterial) {
-    const row = rows[s.id]
+    const row = currentRow(s)
     if (!row.supplierId) {
       toast.error("Select a supplier")
       return
@@ -189,7 +209,7 @@ export function OrderShortagePO({ orderId, shortages, suppliers }: OrderShortage
       </CardHeader>
       <CardContent className="space-y-5">
         {shortages.map((s) => {
-          const row = rows[s.id]
+          const row = currentRow(s)
           const calculatedWeight = circleWeightFor(s)
           const isCircle = s.circle_type === "ib" || s.circle_type === "non_ib"
           const shortageInOrderUnit = isCircle && calculatedWeight ? s.shortage * calculatedWeight : s.shortage
@@ -291,7 +311,7 @@ export function OrderShortagePO({ orderId, shortages, suppliers }: OrderShortage
                         type="number"
                         min={0}
                         step="0.01"
-                        value={row.price}
+                        value={isCircle ? effectivePrice : row.price}
                         onChange={(e) => updateRow(s.id, { price: Number(e.target.value) || 0 })}
                         disabled={isCircle}
                       />

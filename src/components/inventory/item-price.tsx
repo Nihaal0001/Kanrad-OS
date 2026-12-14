@@ -44,7 +44,7 @@ export function ItemPrice({ id, price, canEdit = false }: { id: string; price: n
   return (
     <span className="inline-flex items-center gap-1">
       <span>{price == null ? "—" : formatCurrency(price)}</span>
-      {canEdit && <button type="button" aria-label="Edit item price" className="rounded p-1 text-muted-foreground hover:text-foreground" onClick={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /></button>}
+      {canEdit && <button type="button" aria-label="Edit item price" className="rounded p-1 text-muted-foreground hover:text-foreground" onClick={() => { setValue(price == null ? "" : String(price)); setEditing(true) }}><Pencil className="h-3.5 w-3.5" /></button>}
     </span>
   )
 }

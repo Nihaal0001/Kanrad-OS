@@ -69,6 +69,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
       unit: m.unit,
       shortage: m.shortage,
       cost_per_unit: m.cost_per_unit,
+      item_price: m.item_price,
       circle_type: m.circle_type,
       weight_kg: m.weight_kg,
       diameter_mm: m.diameter_mm,

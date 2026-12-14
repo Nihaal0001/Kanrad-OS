@@ -27,6 +27,7 @@ export default async function EditProductPage({ params }: Props) {
       name: m.name,
       sku: m.sku,
       cost_per_unit: m.cost_per_unit,
+      item_price: m.item_price,
       unit: m.unit,
       current_stock: m.current_stock,
       weight_kg: m.weight_kg ?? null,

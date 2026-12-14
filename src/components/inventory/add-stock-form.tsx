@@ -22,6 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 
 interface Material {
   id: string; sku: string; name: string; unit: string; currentStock: number; cost: number
+  itemPrice?: number | null
   supplierName: string
   circleType: "ib" | "non_ib" | null; isCircle: boolean; pieceWeightKg: number | null
 }
@@ -87,7 +88,8 @@ export function AddStockForm({ materials, categories, suppliers, canCreateMateri
     setCircleKind("")
     const m = byLabel.get(label)
     if (!m) return
-    if (m.cost > 0) setRate(String(m.cost))
+    if (m.itemPrice != null) setRate(String(m.itemPrice))
+    else setRate(m.cost > 0 ? String(m.cost) : "")
     if (m.supplierName && !supplierName.trim()) {
       const saved = suppliers.find((s) => s.name.toLowerCase() === m.supplierName.toLowerCase())
       if (saved) pickSupplier(saved.id)

@@ -1,6 +1,6 @@
 "use client"
 
-import { circleLineFromKg, circleWeightFor, isCircleMaterial } from "@/lib/costing"
+import { circleLineFromKg, circleWeightFor, isCircleMaterial, effectiveCostPerUnit, itemPricePerKg, savedItemPrice } from "@/lib/costing"
 import { useRef, useState, useEffect } from "react"
 import { useRouter } from "@/lib/portal/navigation"
 import { Controller, useForm, useFieldArray, type FieldErrors } from "react-hook-form"
@@ -39,6 +39,7 @@ export interface POMaterialOption {
   sku: string
   unit: string
   cost_per_unit: number
+  item_price?: number | null
   category_name?: string | null
   circle_type?: "ib" | "non_ib" | null
   weight_kg?: number | null
@@ -150,7 +151,7 @@ function MaterialCombobox({ materials, value, onChange }: MaterialComboboxProps)
                     {m.name}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    Last cost ₹{m.cost_per_unit}/{m.unit}
+                    {savedItemPrice(m) != null ? "Item price" : "Last cost"} ₹{effectiveCostPerUnit(m)}/{m.unit}
                     {m.category_name && <span className="ml-2">· {m.category_name}</span>}
                   </span>
                 </span>
@@ -175,6 +176,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
   const [priceDates, setPriceDates] = useState<Record<string, string | null>>({})
   const [priceLoading, setPriceLoading] = useState<Record<string, boolean>>({})
   const priceRequests = useRef<Record<string, number>>({})
+  const itemPriceDefaults = useRef<Record<string, POMaterialOption>>({})
   const materialsMap = Object.fromEntries(materials.map((m) => [m.id, m]))
 
   const form = useForm<PurchaseOrderFormData>({
@@ -407,6 +409,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                       const m = materialsMap[id]
                       const request = (priceRequests.current[field.id] ?? 0) + 1
                       priceRequests.current[field.id] = request
+                      delete itemPriceDefaults.current[field.id]
                       setPriceDates((current) => ({ ...current, [field.id]: null }))
                       setPriceLoading((current) => ({ ...current, [field.id]: true }))
                       form.setValue(`items.${index}.material_id`, id, { shouldValidate: true })
@@ -432,18 +435,24 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                       void getLastPurchasePrice(id).then((result) => {
                         if (priceRequests.current[field.id] !== request || form.getValues(`items.${index}.material_id`) !== id) return
                         setPriceLoading((current) => ({ ...current, [field.id]: false }))
-                        if ("error" in result || !result.data) return
+                        if ("error" in result) return
                         const last = result.data
-                        const price = m && isCircleMaterial(m) ? last.price_per_kg : last.unit_price
+                        const currentMaterial = m ? { ...m, item_price: result.item_price } : null
+                        const masterPrice = savedItemPrice(currentMaterial)
+                        const isCircle = currentMaterial && isCircleMaterial(currentMaterial)
+                        const price = masterPrice != null
+                          ? isCircle ? itemPricePerKg(currentMaterial, form.getValues(`items.${index}.ib_plate_price`) ?? 0) : masterPrice
+                          : isCircle ? last?.price_per_kg : last?.unit_price
+                        if (isCircle && masterPrice != null && currentMaterial) itemPriceDefaults.current[field.id] = currentMaterial
                         if (price == null) return
-                        if (m && isCircleMaterial(m)) {
+                        if (isCircle) {
                           form.setValue(`items.${index}.price_per_kg`, Number(price), { shouldValidate: true })
                           setCirclePriceInputs((current) => ({ ...current, [field.id]: String(price) }))
                           recomputeCircle(index, { price_per_kg: Number(price) })
                         } else {
                           form.setValue(`items.${index}.unit_price`, Number(price), { shouldValidate: true })
                         }
-                        setPriceDates((current) => ({ ...current, [field.id]: last.order_date }))
+                        setPriceDates((current) => ({ ...current, [field.id]: masterPrice == null ? last?.order_date ?? null : null }))
                       }).catch(() => {
                         if (priceRequests.current[field.id] === request) setPriceLoading((current) => ({ ...current, [field.id]: false }))
                       })
@@ -472,7 +481,13 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                               setCirclePlateInputs((current) => ({ ...current, [field.id]: raw }))
                               const platePrice = raw === "" ? null : Number(raw)
                               plateField.onChange(platePrice)
-                              recomputeCircle(index, { ib_plate_price: platePrice })
+                              const master = itemPriceDefaults.current[field.id]
+                              if (master) {
+                                const rate = itemPricePerKg(master, platePrice ?? 0)
+                                form.setValue(`items.${index}.price_per_kg`, rate, { shouldValidate: true })
+                                setCirclePriceInputs(current => ({ ...current, [field.id]: rate == null ? "" : String(rate) }))
+                                recomputeCircle(index, { ib_plate_price: platePrice, price_per_kg: rate })
+                              } else recomputeCircle(index, { ib_plate_price: platePrice })
                             }}
                           />
                         )}
@@ -549,6 +564,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                             onBlur={priceField.onBlur}
                             onChange={(event) => {
                               priceRequests.current[field.id] = (priceRequests.current[field.id] ?? 0) + 1
+                              delete itemPriceDefaults.current[field.id]
                               setPriceLoading((current) => ({ ...current, [field.id]: false }))
                               setPriceDates((current) => ({ ...current, [field.id]: null }))
                               const raw = event.target.value
@@ -569,6 +585,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                         value={Number.isFinite(priceField.value) ? priceField.value : ""}
                         onChange={(event) => {
                           priceRequests.current[field.id] = (priceRequests.current[field.id] ?? 0) + 1
+                          delete itemPriceDefaults.current[field.id]
                           setPriceLoading((current) => ({ ...current, [field.id]: false }))
                           setPriceDates((current) => ({ ...current, [field.id]: null }))
                           priceField.onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))

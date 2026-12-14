@@ -15,6 +15,7 @@ export default async function NewPurchaseOrderPage() {
     sku: m.sku,
     unit: m.unit,
     cost_per_unit: m.cost_per_unit,
+    item_price: m.item_price,
     circle_type: m.circle_type,
     weight_kg: m.weight_kg,
     diameter_mm: m.diameter_mm,
