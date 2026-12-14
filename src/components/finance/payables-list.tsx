@@ -29,6 +29,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { submitOnce } from "@/lib/request-id"
+import { runSave } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 
 export interface Payable {
   id: string
@@ -67,6 +69,7 @@ export function PayablesList({ payables: initialPayables }: { payables: Payable[
 
   const total = payables.reduce((s, p) => s + p.amount_due, 0)
   const payingRow = payables.find((p) => p.id === payingId) ?? null
+  const { markSaved, confirmClose } = useUnsavedChanges(!!payingId && (!!reference || method !== "bank_transfer" || paymentDate !== todayIST()), submitting)
 
   function openPayDialog(id: string) {
     setPayingId(id)
@@ -77,15 +80,14 @@ export function PayablesList({ payables: initialPayables }: { payables: Payable[
 
   async function handleConfirmPayment() {
     if (!payingRow) return
-    setSubmitting(true)
-    const result = await submitOnce("createPurchasePayment", (request_id) => createPurchasePayment({ request_id, purchase_invoice_id: payingRow.id,
+    const result = await runSave(() => submitOnce("createPurchasePayment", (request_id) => createPurchasePayment({ request_id, purchase_invoice_id: payingRow.id,
       amount: payingRow.amount_due,
       method: method as "cash" | "bank_transfer" | "cheque" | "upi" | "other",
       reference,
       payment_date: paymentDate,
       notes: "",
-    }))
-    setSubmitting(false)
+    }), payingRow.id), setSubmitting, message => toast.error(message))
+    if (!result) return
 
     if ("error" in result && result.error) {
       toast.error(friendlyError(result.error))
@@ -93,6 +95,7 @@ export function PayablesList({ payables: initialPayables }: { payables: Payable[
     }
 
     toast.success(`Marked ${payingRow.supplier_name} as paid`)
+    markSaved()
     setPayables((prev) => prev.filter((p) => p.id !== payingRow.id))
     setPayingId(null)
     router.refresh()
@@ -151,7 +154,7 @@ export function PayablesList({ payables: initialPayables }: { payables: Payable[
         })}
       </div>
 
-      <Dialog open={!!payingId} onOpenChange={(open) => !open && setPayingId(null)}>
+      <Dialog open={!!payingId} onOpenChange={(open) => { if (!open && confirmClose()) setPayingId(null) }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Mark as Paid</DialogTitle>
@@ -190,7 +193,7 @@ export function PayablesList({ payables: initialPayables }: { payables: Payable[
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPayingId(null)} disabled={submitting}>
+            <Button variant="outline" onClick={() => { if (confirmClose()) setPayingId(null) }} disabled={submitting}>
               Cancel
             </Button>
             <Button onClick={handleConfirmPayment} disabled={submitting}>

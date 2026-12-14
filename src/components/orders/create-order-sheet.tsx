@@ -27,6 +27,8 @@ import { CustomerSelect } from "@/components/orders/customer-select"
 import { ProductSelect } from "@/components/orders/product-select"
 import { useState } from "react"
 import { submitOnce } from "@/lib/request-id"
+import { saveFailureMessage } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { GstRateField } from "@/components/orders/gst-rate-field"
 
 interface BomProduct {
@@ -65,6 +67,7 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
   })
 
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "items" })
+  const { markSaved, confirmClose } = useUnsavedChanges(open && form.formState.isDirty, isPending)
 
   const watchedItems = form.watch("items")
   const orderValue = watchedItems.reduce(
@@ -73,7 +76,7 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
   )
 
   function handleProductChange(idx: number, name: string) {
-    form.setValue(`items.${idx}.product_variant`, name, { shouldValidate: true })
+    form.setValue(`items.${idx}.product_variant`, name, { shouldValidate: true, shouldDirty: true })
     const p = products.find((p) => p.name === name)
     if (p && p.materialCost > 0) {
       form.setValue(`items.${idx}.unit_price`, Math.round(p.materialCost * 100) / 100)
@@ -96,12 +99,17 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
 
   function onSubmit(data: OrderFormData, asDraft?: boolean) {
     startTransition(async () => {
-      const result = await submitOnce("createOrder", (request_id) => createOrder({ request_id, ...data, status: asDraft ? "draft" : "confirmed" }))
-      if (result && "error" in result && result.error) { toast.error(result.error); return }
-      if (result && "data" in result && result.data) {
-        toast.success("Order created")
-        setOpen(false)
-        router.push(`/orders/${result.data.id}`)
+      try {
+        const result = await submitOnce("createOrder", (request_id) => createOrder({ request_id, ...data, status: asDraft ? "draft" : "confirmed" }))
+        if (result && "error" in result && result.error) { toast.error(result.error); return }
+        if (result && "data" in result && result.data) {
+          toast.success("Order created")
+          markSaved()
+          setOpen(false)
+          router.push(`/orders/${result.data.id}`)
+        }
+      } catch (error) {
+        toast.error(saveFailureMessage(error))
       }
     })
   }
@@ -113,14 +121,14 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
         New Order
       </Button>
 
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={next => { if (next || confirmClose()) setOpen(next) }}>
         <SheetContent side="right" className="w-full sm:max-w-md flex flex-col p-0">
           <SheetHeader className="px-6 pt-6 pb-4 border-b">
             <SheetTitle>New Order</SheetTitle>
             <SheetDescription>Create a new customer production order</SheetDescription>
           </SheetHeader>
 
-          <form onSubmit={form.handleSubmit((d) => onSubmit(d))} className="flex flex-col flex-1 overflow-hidden">
+          <form aria-busy={isPending} onSubmit={form.handleSubmit((d) => onSubmit(d))} className="flex flex-col flex-1 overflow-hidden">
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
 
               {/* Customer */}
@@ -129,7 +137,7 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
                 <CustomerSelect
                   value={form.watch("customer_id")}
                   onChange={(v) => {
-                    form.setValue("customer_id", v, { shouldValidate: true })
+                    form.setValue("customer_id", v, { shouldValidate: true, shouldDirty: true })
                     const c = customers.find((x) => x.id === v)
                     form.setValue("payment_terms", c?.payment_terms ?? 30, { shouldValidate: true })
                   }}
@@ -161,7 +169,7 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
                 )}
               </div>
 
-              <GstRateField value={form.watch("gst_rate")} onChange={(v) => form.setValue("gst_rate", v, { shouldValidate: true })} />
+              <GstRateField value={form.watch("gst_rate")} onChange={(v) => form.setValue("gst_rate", v, { shouldValidate: true, shouldDirty: true })} />
 
               {/* Deadline */}
               <div className="space-y-1.5">
@@ -224,19 +232,27 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
                         </Button>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <Input
-                          type="number"
-                          min={1}
-                          placeholder="Quantity"
-                          {...form.register(`items.${idx}.quantity`, { valueAsNumber: true })}
-                        />
-                        <Input
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          placeholder="Unit price (₹)"
-                          {...form.register(`items.${idx}.unit_price`, { valueAsNumber: true })}
-                        />
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`order-qty-${field.id}`}>Quantity (pcs)</Label>
+                          <Input
+                            id={`order-qty-${field.id}`}
+                            type="number"
+                            min={1}
+                            placeholder="Quantity"
+                            {...form.register(`items.${idx}.quantity`, { valueAsNumber: true })}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`order-price-${field.id}`}>Unit price (₹)</Label>
+                          <Input
+                            id={`order-price-${field.id}`}
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            placeholder="Unit price (₹)"
+                            {...form.register(`items.${idx}.unit_price`, { valueAsNumber: true })}
+                          />
+                        </div>
                       </div>
                       {itemErrors?.quantity && (
                         <p className="text-xs text-destructive">{itemErrors.quantity.message}</p>
@@ -258,8 +274,8 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
 
             </div>
 
-            <div className="border-t px-6 py-4 flex justify-end gap-3">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
+            <div className="border-t px-6 py-4 flex flex-wrap justify-end gap-3 sm:flex-nowrap">
+              <Button type="button" variant="outline" onClick={() => { if (confirmClose()) setOpen(false) }} disabled={isPending}>
                 Cancel
               </Button>
               <Button type="button" variant="secondary" disabled={isPending}

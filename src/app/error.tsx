@@ -8,10 +8,10 @@ import { usePortalHref } from "@/components/portal/portal-context"
 
 export default function ErrorBoundary({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string }
-  reset: () => void
+  retry: () => void
 }) {
   const href = usePortalHref()
   useEffect(() => {
@@ -26,15 +26,15 @@ export default function ErrorBoundary({
       <div className="space-y-1">
         <h2 className="text-lg font-semibold">Something went wrong</h2>
         <p className="max-w-md text-sm text-muted-foreground">
-          This page hit an unexpected error. Your data is safe — try again, or go back
-          and retry in a moment.
+          We couldn’t load this page. Try again or return to the dashboard.
+          If you were saving, check the relevant list before resubmitting—we cannot confirm the save here.
         </p>
         {error.digest && (
           <p className="text-xs text-muted-foreground/70">Error code: {error.digest}</p>
         )}
       </div>
       <div className="flex gap-2">
-        <Button onClick={reset}>
+        <Button onClick={retry}>
           <RotateCcw className="h-4 w-4" />
           Try again
         </Button>

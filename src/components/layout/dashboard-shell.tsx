@@ -65,7 +65,7 @@ export function DashboardShell({ children, unreadCount, userProfile, allowedPerm
   }, [])
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div data-app-shell="" className="flex h-dvh overflow-hidden lg:h-screen">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
@@ -74,7 +74,7 @@ export function DashboardShell({ children, unreadCount, userProfile, allowedPerm
       />
       <div
         className={cn(
-          "flex flex-1 flex-col overflow-hidden transition-[margin] duration-300",
+          "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-[margin] duration-300",
           sidebarCollapsed ? "lg:ml-[68px]" : "lg:ml-[260px]"
         )}
       >
@@ -85,8 +85,9 @@ export function DashboardShell({ children, unreadCount, userProfile, allowedPerm
           userProfile={userProfile}
           canSwitchSection={canSwitchSection}
         />
-        <main className="flex-1 overflow-y-auto px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] sm:px-5 sm:py-6 sm:pb-28 lg:p-8">
-          <div key={pathname} className="animate-page-in">
+        <KeepAlive />
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] sm:px-5 sm:py-6 sm:pb-[calc(env(safe-area-inset-bottom)+7rem)] lg:p-8">
+          <div key={pathname} className="min-w-0 animate-page-in">
             {children}
           </div>
         </main>
@@ -94,7 +95,6 @@ export function DashboardShell({ children, unreadCount, userProfile, allowedPerm
       <MobileBottomNav />
       {paletteOpen && <CommandPalette open onOpenChange={setPaletteOpen} />}
       {extrasReady && <AIChatWidget />}
-      <KeepAlive />
     </div>
   )
 }

@@ -25,8 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { todayIST } from "@/lib/utils"
+import { todayIST, friendlyError } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { runSave } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { PartyPicker } from "./party-picker"
 
 const INDIAN_STATES = [
@@ -89,7 +91,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
     control,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<PurchaseInvoiceFormData>({
     resolver: zodResolver(purchaseInvoiceSchema),
     defaultValues: {
@@ -108,6 +110,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
   })
 
   const { fields, append, remove, replace } = useFieldArray({ control, name: "items" })
+  const { markSaved } = useUnsavedChanges(isDirty, loading)
 
   const items = watch("items")
   const taxRate = watch("tax_rate")
@@ -121,7 +124,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
 
   // Auto-detect IGST from GSTINs
   function handleSupplierGstChange(gst: string) {
-    setValue("supplier_gst", gst)
+    setValue("supplier_gst", gst, { shouldDirty: true })
     if (gst.length >= 2 && orgGstin && orgGstin.length >= 2) {
       const supplierState = GSTIN_STATE[gst.substring(0, 2)]
       const orgState = GSTIN_STATE[orgGstin.substring(0, 2)]
@@ -135,7 +138,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
 
   // Auto-fill from PO
   function handlePoSelect(id: string) {
-    setValue("purchase_order_id", id === "none" ? "" : id)
+    setValue("purchase_order_id", id === "none" ? "" : id, { shouldDirty: true })
     if (id !== "none") {
       const po = purchaseOrders.find((p) => p.id === id)
       if (po) {
@@ -160,25 +163,28 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
   }
 
   async function onSubmit(data: PurchaseInvoiceFormData) {
-    setLoading(true)
     setError(null)
-    const result = await submitOnce("createPurchaseInvoice", (request_id) => createPurchaseInvoice({ ...data, request_id }))
-    setLoading(false)
+    const result = await runSave(
+      () => submitOnce("createPurchaseInvoice", (request_id) => createPurchaseInvoice({ ...data, request_id })),
+      setLoading, message => { setError(message); toast.error(message) }
+    )
+    if (!result) return
 
     if ("error" in result && result.error) {
-      setError(result.error)
-      toast.error(result.error)
+      setError(friendlyError(result.error))
+      toast.error(friendlyError(result.error))
       return
     }
 
     toast.success("Purchase invoice created")
+    markSaved()
     router.push("/finance/purchases")
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form aria-busy={loading} onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -278,7 +284,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
             <Label>Place of Supply</Label>
             <Select
               value={watch("place_of_supply") || "none"}
-              onValueChange={(v) => setValue("place_of_supply", v === "none" ? "" : v)}
+              onValueChange={(v) => setValue("place_of_supply", v === "none" ? "" : v, { shouldDirty: true })}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select state" />
@@ -297,7 +303,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
               type="checkbox"
               id="is_igst"
               checked={isIgst}
-              onChange={(e) => setValue("is_igst", e.target.checked)}
+              onChange={(e) => setValue("is_igst", e.target.checked, { shouldDirty: true })}
               className="h-4 w-4 rounded border"
             />
             <Label htmlFor="is_igst" className="font-normal">
@@ -401,7 +407,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
 
       <PartyPicker kind="supplier" label="Use supplier from master (optional)" value={selectedSupplier} onChange={party => {
         setSelectedSupplier(party?.key ?? null)
-        if (party) setValue("supplier_name", party.name)
+        if (party) setValue("supplier_name", party.name, { shouldDirty: true })
       }} />
 
       <div className="flex justify-end gap-2">
@@ -410,7 +416,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
         </Button>
         <Button type="submit" disabled={loading}>
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          Create Purchase Invoice
+          {loading ? "Saving…" : "Create Purchase Invoice"}
         </Button>
       </div>
     </form>

@@ -1,17 +1,14 @@
 "use client"
 
 import { DeactivateMaterialDialog } from "@/components/inventory/deactivate-material-dialog"
-import { useState, useMemo, useTransition } from "react"
+import { useState, useMemo } from "react"
 import Link from "@/components/portal/link"
 import { useRouter } from "@/lib/portal/navigation"
-import { MoreHorizontal, Search, Pencil, Trash2, Download, RefreshCw } from "lucide-react"
+import { MoreHorizontal, Search, Pencil, Trash2, Download } from "lucide-react"
 
 import type { MaterialWithCategory } from "@/lib/supabase/types"
 import { todayIST } from "@/lib/utils"
-import { applyCirclePricing } from "@/actions/inventory"
 import { downloadExcel } from "@/lib/export"
-import { CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
-import { toast } from "sonner"
 import { ItemPrice } from "@/components/inventory/item-price"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,8 +41,6 @@ export function ItemMasterTable({ materials, categories, isAdmin }: ItemMasterTa
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const materialName = (id: string) => materials.find((m) => m.id === id)?.name ?? "this material"
-  const [aluPrice, setAluPrice] = useState<string>("")
-  const [isPending, startTransition] = useTransition()
 
   const filteredMaterials = useMemo(() => {
     let result = materials
@@ -66,75 +61,8 @@ export function ItemMasterTable({ materials, categories, isAdmin }: ItemMasterTa
 
     return result
   }, [materials, categoryFilter, search])
-
-
-  const aluPriceNum = parseFloat(aluPrice) || 0
-
-  function handleApplyCirclePricing() {
-    if (aluPriceNum <= 0) {
-      toast.error("Enter a valid aluminium price per kg first")
-      return
-    }
-    startTransition(async () => {
-      const result = await applyCirclePricing(aluPriceNum)
-      if ("error" in result && result.error) {
-        toast.error(result.error)
-      } else if ("success" in result) {
-        const msg = (result.skipped ?? 0) > 0
-          ? `Updated ${result.updated} circles. ${result.skipped} skipped (name format not recognised).`
-          : `Updated cost for ${result.updated} circle material${result.updated !== 1 ? "s" : ""}`
-        toast.success(msg)
-        router.refresh()
-      }
-    })
-  }
-
   return (
     <div className="space-y-4">
-      {/* Aluminium Circle Pricing */}
-      <div className="rounded-lg border bg-muted/30 px-4 py-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-          Aluminium Circle Price
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex-1 min-w-[180px] max-w-xs space-y-1">
-            <label className="text-xs text-muted-foreground">Price per kg (₹)</label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">₹</span>
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                placeholder="e.g. 388"
-                value={aluPrice}
-                onChange={(e) => setAluPrice(e.target.value)}
-                className="pl-6"
-              />
-            </div>
-          </div>
-          <div className="text-xs text-muted-foreground space-y-0.5 pb-1">
-            <p className="font-medium">Formula: dia × dia × thickness × 0.000002127 × price</p>
-            {aluPriceNum > 0 && (
-              <p className="text-foreground">
-                e.g. 263×2.9mm → 263²×2.9×0.000002127×{aluPriceNum} = <span className="font-semibold">
-                  ₹{(263 * 263 * 2.9 * CIRCLE_WEIGHT_FACTOR * aluPriceNum).toFixed(2)}/pc
-                </span>
-              </p>
-            )}
-            <p className="text-muted-foreground/70">Reads dia & thickness from name — format: "Alu Circle 263 x 2.9"</p>
-          </div>
-          <Button
-            size="sm"
-            disabled={aluPriceNum <= 0 || isPending}
-            onClick={handleApplyCirclePricing}
-            className="shrink-0"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isPending ? "animate-spin" : ""}`} />
-            {isPending ? "Updating…" : "Apply to All Circles"}
-          </Button>
-        </div>
-      </div>
-
       {/* Toolbar */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm flex-1">

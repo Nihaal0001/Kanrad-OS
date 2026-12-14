@@ -9,6 +9,7 @@ import { OrderCostingCalculator } from "@/components/finance/order-costing-calcu
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { CirclePricing } from "@/components/finance/circle-pricing"
 
 interface Props {
   params: Promise<{ orderId: string }>
@@ -65,6 +66,7 @@ export default async function OrderCostingPage({ params }: Props) {
       </Button>
 
       <div className="space-y-6">
+        <CirclePricing />
         <OrderCostingCalculator
           orderId={order.id}
           orderNumber={order.order_number}
@@ -76,8 +78,14 @@ export default async function OrderCostingPage({ params }: Props) {
             name: m.name,
             unit: m.unit,
             totalQtyForOrder: m.quantity,
+            preciseTotalQtyForOrder: m.quantity_exact,
             unitPrice: m.unit_price,
             isOrderPrice: m.is_order_price,
+            circle_type: m.circle_type,
+            weight_kg: m.weight_kg,
+            diameter_mm: m.diameter_mm,
+            thickness_mm: m.thickness_mm,
+            ibPlatePrice: m.ib_plate_price,
           }))}
           existing={costing ?? null}
         />

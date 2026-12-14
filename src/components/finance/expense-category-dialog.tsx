@@ -5,6 +5,8 @@ import { useRouter } from "@/lib/portal/navigation"
 import { Loader2, Plus } from "lucide-react"
 
 import { toast } from "sonner"
+import { runSave } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { createExpenseCategory } from "@/actions/expenses"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,14 +28,14 @@ export function ExpenseCategoryDialog({ onCreated }: ExpenseCategoryDialogProps)
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [loading, setLoading] = useState(false)
+  const { markSaved, confirmClose } = useUnsavedChanges(open && !!name.trim(), loading)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
 
-    setLoading(true)
-    const result = await createExpenseCategory({ name: name.trim() })
-    setLoading(false)
+    const result = await runSave(() => createExpenseCategory({ name: name.trim() }), setLoading, message => toast.error(message))
+    if (!result) return
 
     if (result.error) {
       toast.error(result.error)
@@ -41,6 +43,7 @@ export function ExpenseCategoryDialog({ onCreated }: ExpenseCategoryDialogProps)
     }
 
     toast.success("Category added")
+    markSaved()
     if (result.data && onCreated) {
       onCreated(result.data.id, result.data.name)
     }
@@ -50,7 +53,7 @@ export function ExpenseCategoryDialog({ onCreated }: ExpenseCategoryDialogProps)
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={next => { if (next || confirmClose()) setOpen(next) }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" type="button">
           <Plus className="h-4 w-4" />

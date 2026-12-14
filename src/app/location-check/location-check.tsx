@@ -58,9 +58,9 @@ export function LocationCheck() {
   const message: Record<State, { title: string; body: string }> = {
     checking: { title: "Checking your location…", body: "Please allow location access if your browser asks." },
     denied: { title: "Location is turned off", body: "Allow location for this site in your browser settings, then try again. The ERP only works from inside the factory." },
-    weak: { title: "Cannot get a clear location", body: "Move near a window or open area and try again." },
-    outside: { title: "You are outside the factory", body: `The ERP can only be used inside the factory.${distance ? ` You appear to be about ${distance} m away.` : ""}` },
-    error: { title: "Something went wrong", body: "Please try again." },
+    weak: { title: "Cannot verify your location", body: "Your device could not provide a reliable location. Check system and browser location permissions, then retry. Access remains restricted until verified." },
+    outside: { title: "Factory location not verified", body: `Your device’s estimated location is outside the factory’s permitted area.${distance ? ` It reports approximately ${distance} m from the factory.` : ""} Desktop estimates can be inaccurate. Retry with location services enabled; if you are at the factory and it still fails, contact an administrator.` },
+    error: { title: "Location check unavailable", body: "We couldn’t complete the check. Check your connection and retry. This does not confirm that you are outside the factory." },
   }
   const m = message[state]
 

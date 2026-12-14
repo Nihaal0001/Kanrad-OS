@@ -70,6 +70,12 @@ export function formatDate(date: string | Date): string {
 export function friendlyError(message: string): string {
   if (!message) return "Something went wrong. Please try again."
   const m = message.toLowerCase()
+  if (m.includes("not authenticated") || m.includes("jwt expired") || m.includes("session expired"))
+    return "Your session has expired. Sign in again, then check whether your last entry was saved before resubmitting."
+  if (m.includes("schema cache") || /(?:column|relation|function).*does not exist/.test(m) || m.includes("could not find the function"))
+    return "This feature is unavailable. Ask an administrator to check the database setup."
+  if (m.includes("invalid input syntax"))
+    return "One of the entered values is invalid. Check the values and reselect any customer, supplier or item before retrying."
   if (m.includes("duplicate key") || m.includes("unique constraint") || m.includes("already exists"))
     return "A record with these details already exists."
   if (m.includes("foreign key") || m.includes("violates foreign key") || m.includes("still referenced"))

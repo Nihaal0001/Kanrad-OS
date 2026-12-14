@@ -18,8 +18,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { todayIST } from "@/lib/utils"
+import { todayIST, friendlyError } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { saveFailureMessage } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { PartyPicker } from "./party-picker"
 import { financePartyKey } from "@/lib/finance-party"
 
@@ -55,6 +57,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
   })
 
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "items" })
+  const { markSaved } = useUnsavedChanges(form.formState.isDirty, isPending)
   const watchedItems = form.watch("items")
   const watchedTaxRate = form.watch("tax_rate") || 0
 
@@ -69,7 +72,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
   function handleInvoiceChange(invoiceId: string) {
     const inv = invoices.find((i) => i.id === invoiceId)
     if (inv) {
-      form.setValue("invoice_id", invoiceId)
+      form.setValue("invoice_id", invoiceId, { shouldDirty: true })
       form.setValue("customer_name", inv.customer_name)
       form.setValue("customer_id", inv.customer_id ?? "")
     }
@@ -83,13 +86,16 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
 
   function onSubmit(data: CreditNoteFormData) {
     startTransition(async () => {
-      const result = await submitOnce("createCreditNote", (request_id) => createCreditNote({ ...data, request_id }))
-      if (result && "error" in result && result.error) {
-        toast.error(result.error)
-      } else {
-        toast.success("Credit note created")
-        router.push("/finance/credit-notes")
-      }
+      try {
+        const result = await submitOnce("createCreditNote", (request_id) => createCreditNote({ ...data, request_id }))
+        if (result && "error" in result && result.error) {
+          toast.error(friendlyError(result.error))
+        } else {
+          toast.success("Credit note created")
+          markSaved()
+          router.push("/finance/credit-notes")
+        }
+      } catch (error) { toast.error(saveFailureMessage(error)) }
     })
   }
 
@@ -102,7 +108,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
           <Label className="text-sm">Linked Invoice (optional)</Label>
           <Select
             value={form.watch("invoice_id") || "none"}
-            onValueChange={(v) => v === "none" ? form.setValue("invoice_id", "") : handleInvoiceChange(v)}
+            onValueChange={(v) => v === "none" ? form.setValue("invoice_id", "", { shouldDirty: true }) : handleInvoiceChange(v)}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select invoice..." />
@@ -186,7 +192,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
                 placeholder="1"
                 {...form.register(`items.${index}.quantity`, { valueAsNumber: true })}
                 onChange={(e) => {
-                  form.setValue(`items.${index}.quantity`, parseFloat(e.target.value) || 0)
+                  form.setValue(`items.${index}.quantity`, parseFloat(e.target.value) || 0, { shouldDirty: true })
                   updateAmount(index)
                 }}
               />
@@ -198,7 +204,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
                 placeholder="0.00"
                 {...form.register(`items.${index}.unit_price`, { valueAsNumber: true })}
                 onChange={(e) => {
-                  form.setValue(`items.${index}.unit_price`, parseFloat(e.target.value) || 0)
+                  form.setValue(`items.${index}.unit_price`, parseFloat(e.target.value) || 0, { shouldDirty: true })
                   updateAmount(index)
                 }}
               />
@@ -260,7 +266,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
 
       <PartyPicker kind="customer" label="Link customer (optional)" value={financePartyKey("customer", form.watch("customer_id"))}
         onChange={party => {
-          form.setValue("customer_id", party?.id ?? "")
+          form.setValue("customer_id", party?.id ?? "", { shouldDirty: true })
           if (party) form.setValue("customer_name", party.name)
         }} />
 

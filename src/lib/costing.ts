@@ -43,7 +43,7 @@ export interface CircleCostable {
 
 /** Size from a material name like "272X2.4" (diameter × thickness, mm). */
 function sizeFromName(name: string | null | undefined): { dia: number; thick: number } | null {
-  const m = (name ?? "").trim().match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$/i)
+  const m = (name ?? "").trim().match(/^(?:(?:alu|aluminium|aluminum)\s+circle\s+)?(\d+(?:\.\d+)?)\s*[xX*]\s*(\d+(?:\.\d+)?)(?:\s*mm)?$/i)
   if (!m) return null
   const dia = Number(m[1])
   const thick = Number(m[2])
@@ -139,4 +139,35 @@ export function itemPricePerKg(mat: CircleCostable | null | undefined, ibPlatePr
   const aluminiumPerPiece = price - (mat.circle_type === "ib" ? ibPlatePrice : 0)
   if (aluminiumPerPiece < 0) return null
   return Math.round((aluminiumPerPiece / weight) * 100) / 100
+}
+
+/** Circle quote rate in the BOM/stock unit, without modifying its recorded cost.
+ * IB plates are independent of aluminium. Require a known plate price rather
+ * than silently losing that component when applying a new kg rate.
+ */
+export function circleCostingUnitCost(
+  material: CircleCostable | null | undefined,
+  lineUnit: string | null | undefined,
+  ratePerKg: number | null,
+  platePerPiece?: number | null
+): number | null {
+  if (!material || !isCircleMaterial(material) || ratePerKg == null || !Number.isFinite(ratePerKg) || ratePerKg <= 0) return null
+  const ib = material.circle_type === "ib"
+  if (ib && (platePerPiece == null || !Number.isFinite(platePerPiece) || platePerPiece < 0)) return null
+  const unit = lineUnit || material.unit
+  const weight = circleWeightFor(material)
+  if (unit === "kg" && !ib) return ratePerKg
+  if (!weight || weight <= 0) return null
+  const plate = ib ? platePerPiece! : 0
+  if (unit === "kg") return ratePerKg + plate / weight
+  if (unit === "pcs") return weight * ratePerKg + plate
+  return null
+}
+
+/** Keep full precision until display/save, so batch size does not magnify a
+ * rounded per-piece cost. qtyPerUnit already includes any BOM wastage.
+ */
+export function costingLineAmounts(qtyPerUnit: number, unitPrice: number, batchQuantity: number) {
+  const perUnitCost = qtyPerUnit * unitPrice
+  return { perUnitCost, batchQuantity: qtyPerUnit * batchQuantity, batchCost: perUnitCost * batchQuantity }
 }

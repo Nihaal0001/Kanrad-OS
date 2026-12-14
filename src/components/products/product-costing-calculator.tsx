@@ -35,18 +35,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
-import { bomUnitCost, savedItemPrice } from "@/lib/costing"
+import { bomUnitCost, savedItemPrice, circleCostingUnitCost, costingLineAmounts, isCircleMaterial } from "@/lib/costing"
 import { saveProductCosting } from "@/actions/bom"
-
-const ALU_CIRCLE_RE = /^alu\s*circle/i
-
-function parseCircleDims(name: string): { dia: number; thick: number } | null {
-  const m = name.match(/(\d+(?:\.\d+)?)\s*[xX*]\s*(\d+(?:\.\d+)?)/)
-  if (!m) return null
-  const dia = parseFloat(m[1]), thick = parseFloat(m[2])
-  return dia > 0 && thick > 0 ? { dia, thick } : null
-}
+import { CirclePricing } from "@/components/finance/circle-pricing"
+import { useCircleCosting } from "@/components/finance/circle-costing-context"
+import { CirclePlatePrice } from "@/components/finance/circle-plate-price"
 
 interface MaterialLine {
   id: string
@@ -60,6 +53,10 @@ interface MaterialLine {
     sku: string
     cost_per_unit: number
     item_price?: number | null
+    circle_type?: "ib" | "non_ib" | null
+    weight_kg?: number | null
+    diameter_mm?: number | null
+    thickness_mm?: number | null
     unit: string
     current_stock: number
     category_name?: string | null
@@ -98,6 +95,7 @@ export function ProductCostingCalculator({
   marketAluPriceDate,
 }: Props) {
   const router = useRouter()
+  const { rate: circleRate, platePrices, clearRate } = useCircleCosting()
   const [selectedId, setSelectedId] = useState(initialProductId ?? "")
   const initialProduct = products.find((p) => p.id === initialProductId)
   const [quantity, setQuantity] = useState(1)
@@ -126,39 +124,34 @@ export function ProductCostingCalculator({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
 
-  const bomLines: (MaterialLine & { effectiveQty: number; lineCost: number; hasPrice: boolean; isCircle: boolean; marketCost: number | null })[] =
+  const appliedCircleRate = circleRate ?? (pricingMode === "market" ? marketAluPriceNum : null)
+  const bomLines: (MaterialLine & { effectiveQty: number; lineCost: number; hasPrice: boolean; isCircle: boolean; marketCost: number | null; circleUnitPrice: number | null })[] =
     useMemo(() => {
       if (!product) return []
       return product.bom_items.map((item) => {
         const mat = Array.isArray(item.material) ? item.material[0] ?? null : item.material
         const effectiveQty = item.qty_required * (1 + (item.wastage_pct ?? 0) / 100)
-        const isCircle = mat ? ALU_CIRCLE_RE.test(mat.name) : false
-
-        // Market cost: only for circles, only when price is entered
-        let marketCost: number | null = null
-        if (isCircle && mat && marketAluPriceNum > 0) {
-          const dims = parseCircleDims(mat.name)
-          if (dims) {
-            const costPerPc = dims.dia * dims.dia * dims.thick * CIRCLE_WEIGHT_FACTOR * marketAluPriceNum
-            marketCost = effectiveQty * costPerPc
-          }
-        }
+        const isCircle = isCircleMaterial(mat)
+        const plate = mat && mat.id in platePrices ? platePrices[mat.id] : null
+        const circleUnitPrice = circleCostingUnitCost(mat, item.unit, appliedCircleRate, plate)
+        const marketCost = circleUnitPrice == null ? null : costingLineAmounts(effectiveQty, circleUnitPrice, 1).perUnitCost
 
         const actualRate = bomUnitCost(mat, item.unit)
 
-        const hasPrice = pricingMode === "market" && isCircle
-          ? marketAluPriceNum > 0 && marketCost !== null
+        const hasPrice = appliedCircleRate != null && isCircle
+          ? marketCost !== null
           : savedItemPrice(mat) != null || actualRate > 0
 
-        const lineCost = pricingMode === "market" && marketCost !== null
+        const lineCost = marketCost !== null
           ? marketCost
           : effectiveQty * actualRate
 
-        return { ...item, material: mat, effectiveQty, lineCost, hasPrice, isCircle, marketCost }
+        return { ...item, material: mat, effectiveQty, lineCost, hasPrice, isCircle, marketCost, circleUnitPrice }
       })
-    }, [product, pricingMode, marketAluPriceNum])
+    }, [product, appliedCircleRate, platePrices])
 
   const unpriced = bomLines.filter((l) => !l.hasPrice)
+  const incompleteCirclePricing = appliedCircleRate != null && unpriced.some(line => line.isCircle)
   const materialCostPerUnit = bomLines.reduce((s, l) => s + l.lineCost, 0)
   const totalMaterialCost = materialCostPerUnit * quantity
   const totalLaborCost = laborCost * quantity
@@ -175,6 +168,10 @@ export function ProductCostingCalculator({
 
   async function handleSaveCosting() {
     if (!product) return
+    if (incompleteCirclePricing) {
+      toast.error("Complete the missing circle weight or IB plate price before saving")
+      return
+    }
     setSavingCosting(true)
     const result = await saveProductCosting(product.id, {
       labor_cost_per_unit: laborCost,
@@ -193,6 +190,7 @@ export function ProductCostingCalculator({
 
   return (
     <div className="space-y-6">
+      <CirclePricing />
       {/* Product Selector */}
       <Card>
         <CardHeader>
@@ -242,7 +240,7 @@ export function ProductCostingCalculator({
                   {unpriced.length} material{unpriced.length > 1 ? "s" : ""} missing price
                 </p>
                 <p className="text-amber-600/80">
-                  Set <span className="text-xs bg-amber-500/20 px-1 rounded">Item Price</span> in{" "}
+                  {incompleteCirclePricing ? "Complete circle dimensions/weight and IB plate prices below. Other materials use their saved Item Price in " : "Set Item Price in "}
                   <Link href="/inventory" className="underline underline-offset-2">Master Inventory</Link> for:
                   {" "}{unpriced.map((l) => l.material?.name ?? "Unknown").join(", ")}
                 </p>
@@ -256,7 +254,7 @@ export function ProductCostingCalculator({
             <div className="flex rounded-md border overflow-hidden text-sm">
               <button
                 type="button"
-                onClick={() => setPricingMode("actual")}
+                onClick={() => { clearRate(); setPricingMode("actual") }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 transition-colors ${pricingMode === "actual" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted"}`}
               >
                 <History className="h-3.5 w-3.5" />
@@ -264,7 +262,7 @@ export function ProductCostingCalculator({
               </button>
               <button
                 type="button"
-                onClick={() => setPricingMode("market")}
+                onClick={() => { clearRate(); setPricingMode("market") }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 transition-colors ${pricingMode === "market" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted"}`}
               >
                 <TrendingUp className="h-3.5 w-3.5" />
@@ -314,7 +312,7 @@ export function ProductCostingCalculator({
               </div>
             )}
             {pricingMode === "actual" && (
-              <span className="text-xs text-muted-foreground">Using FIFO weighted-average cost from purchase receipts</span>
+              <span className="text-xs text-muted-foreground">{circleRate != null ? `Using entered circle rate ₹${formatCurrency(circleRate)}/kg` : "Using saved Item Price, otherwise weighted-average cost from purchase receipts"}</span>
             )}
           </div>
 
@@ -329,7 +327,7 @@ export function ProductCostingCalculator({
                       Material Costs — {product.product_name}
                     </CardTitle>
                     <CardDescription>
-                      {pricingMode === "actual" ? "From BOM × actual purchase prices (FIFO)" : "From BOM × current market rate for circles"}
+                      {circleRate != null ? "From BOM × entered circle rate × batch quantity" : pricingMode === "actual" ? "From BOM × saved material prices" : "From BOM × current market rate for circles"}
                     </CardDescription>
                   </div>
                   <Button asChild size="sm" variant="ghost">
@@ -362,19 +360,21 @@ export function ProductCostingCalculator({
                             )}
                             {" × "}
                             {(() => {
-                              if (pricingMode === "market" && line.isCircle) {
-                                if (marketAluPriceNum > 0 && line.marketCost !== null) {
-                                  const dims = parseCircleDims(line.material?.name ?? "")
-                                  const cppc = dims ? dims.dia * dims.dia * dims.thick * CIRCLE_WEIGHT_FACTOR * marketAluPriceNum : 0
-                                  return <span className="text-blue-600 font-medium">₹{formatCurrency(cppc)}/pc <span className="font-normal text-muted-foreground">(market)</span></span>
+                              if (appliedCircleRate != null && line.isCircle) {
+                                if (line.circleUnitPrice != null) {
+                                  return <span className="text-blue-600 font-medium">₹{formatCurrency(line.circleUnitPrice)}/{line.unit} <span className="font-normal text-muted-foreground">({circleRate != null ? "circle rate" : "market"})</span></span>
                                 }
-                                return <span className="text-amber-500 font-medium">Enter alu price</span>
+                                return <span className="text-amber-500 font-medium">Complete circle weight / IB plate price</span>
                               }
                               return line.hasPrice
                                 ? <span>₹{formatCurrency(bomUnitCost(line.material, line.unit))}</span>
                                 : <span className="text-amber-500 font-medium">No price</span>
                             })()}
                           </p>
+                          {line.circleUnitPrice != null && <p className="mt-1 text-xs text-muted-foreground">
+                            Batch: {(line.effectiveQty * quantity).toLocaleString("en-IN", { maximumFractionDigits: 4 })} {line.unit} · ₹{formatCurrency(line.lineCost * quantity)}
+                          </p>}
+                          {appliedCircleRate != null && line.material?.circle_type === "ib" && <CirclePlatePrice materialId={line.material.id} name={line.material.name} />}
                         </div>
                         <p className="text-sm font-semibold tabular-nums shrink-0 ml-4">
                           {line.hasPrice ? (
@@ -437,7 +437,7 @@ export function ProductCostingCalculator({
                     </div>
                   </div>
                   <div className="flex justify-end pt-1">
-                    <Button size="sm" onClick={handleSaveCosting} disabled={savingCosting}>
+                    <Button size="sm" onClick={handleSaveCosting} disabled={savingCosting || incompleteCirclePricing}>
                       <Save className="h-3.5 w-3.5" />
                       {savingCosting ? "Saving…" : "Save Costing"}
                     </Button>

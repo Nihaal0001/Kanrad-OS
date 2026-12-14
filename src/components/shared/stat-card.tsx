@@ -25,16 +25,16 @@ export function StatCard({
   const card = (
     <Card
       className={cn(
-        "h-full transition-shadow duration-200 hover:shadow-md",
+        "min-w-0 h-full transition-shadow duration-200 hover:shadow-md",
         href && "cursor-pointer hover:border-primary/30",
         className
       )}
     >
       <CardContent className="flex h-full p-5 sm:p-6">
         <div className="flex w-full items-start justify-between gap-3 sm:gap-4">
-          <div className="flex min-h-[104px] flex-1 flex-col sm:min-h-[128px]">
+          <div className="flex min-h-[104px] min-w-0 flex-1 flex-col sm:min-h-[128px]">
             <p className="text-sm font-medium leading-tight text-muted-foreground sm:text-base">{title}</p>
-            <p className="mt-2 text-3xl font-bold leading-none sm:text-4xl">{value}</p>
+            <p className="mt-2 break-words text-2xl font-bold leading-none sm:text-3xl lg:text-4xl">{value}</p>
             {description && (
               <p className="mt-3 max-w-[18ch] text-sm leading-snug text-muted-foreground sm:mt-4 sm:max-w-none sm:text-sm">{description}</p>
             )}

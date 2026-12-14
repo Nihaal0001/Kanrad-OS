@@ -23,8 +23,10 @@ import {
 } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import { todayIST } from "@/lib/utils"
+import { todayIST, friendlyError } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { runSave } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { PartyPicker } from "./party-picker"
 import { financePartyKey } from "@/lib/finance-party"
 
@@ -114,7 +116,7 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<InvoiceFormData>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: {
@@ -140,6 +142,7 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
   })
 
   const { fields, append, remove } = useFieldArray({ control, name: "items" })
+  const { markSaved } = useUnsavedChanges(isDirty, loading)
 
   const watchedItems = watch("items")
   const taxRate = watch("tax_rate") ?? 0
@@ -170,12 +173,17 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
 
   const handleOrderChange = useCallback(
     async (orderId: string) => {
-      setValue("order_id", orderId)
+      setValue("order_id", orderId, { shouldDirty: true })
       if (!orderId) return
 
       setLoadingOrder(true)
-      const order = await getOrderForInvoice(orderId)
-      setLoadingOrder(false)
+      let order: Awaited<ReturnType<typeof getOrderForInvoice>>
+      try {
+        order = await getOrderForInvoice(orderId)
+      } catch {
+        setError("Could not load the selected order. Your entered values have not been cleared. Check the connection and reselect the order.")
+        return
+      } finally { setLoadingOrder(false) }
 
       if (!order) return
 
@@ -204,26 +212,29 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
   }, [preloadedOrderId, preloadedOrder, handleOrderChange])
 
   async function onSubmit(data: InvoiceFormData) {
-    setLoading(true)
     setError(null)
-    const result = await submitOnce("createInvoice", (request_id) => createInvoice({ ...data, request_id }))
-    setLoading(false)
+    const result = await runSave(
+      () => submitOnce("createInvoice", (request_id) => createInvoice({ ...data, request_id })),
+      setLoading, message => { setError(message); toast.error(message) }
+    )
+    if (!result) return
 
     if (result.error || !result.data) {
-      const msg = result.error ?? "Could not create the invoice"
+      const msg = friendlyError(result.error ?? "Could not create the invoice")
       setError(msg)
       toast.error(msg)
       return
     }
 
     toast.success(result.alreadySaved ? "Invoice was already saved" : "Invoice created")
+    markSaved()
     router.push(`/finance/invoices/${result.data.id}`)
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form aria-busy={loading} onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -345,7 +356,7 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
               <Label htmlFor="place_of_supply">Place of Supply</Label>
               <Select
                 defaultValue="none"
-                onValueChange={(v) => setValue("place_of_supply", v === "none" ? "" : v)}
+                onValueChange={(v) => setValue("place_of_supply", v === "none" ? "" : v, { shouldDirty: true })}
               >
                 <SelectTrigger id="place_of_supply">
                   <SelectValue placeholder="Select state…" />
@@ -510,7 +521,7 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
 
       <PartyPicker kind="customer" label="Link customer (optional)" value={financePartyKey("customer", watch("customer_id"))}
         onChange={party => {
-          setValue("customer_id", party?.id ?? "")
+          setValue("customer_id", party?.id ?? "", { shouldDirty: true })
           if (party) setValue("customer_name", party.name)
         }} />
 
@@ -520,7 +531,7 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
         </Button>
         <Button type="submit" disabled={loading}>
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          Create Invoice
+          {loading ? "Saving…" : "Create Invoice"}
         </Button>
       </div>
     </form>

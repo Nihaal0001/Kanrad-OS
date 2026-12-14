@@ -32,6 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { submitOnce } from "@/lib/request-id"
+import { saveFailureMessage } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 
 export interface POMaterialOption {
   id: string
@@ -243,14 +245,17 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
       }
       if (result && "data" in result && result.data) {
         toast.success("Purchase order raised")
+        markSaved()
         router.push(`/inventory/purchase-orders/${result.data.id}`)
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong")
+      toast.error(saveFailureMessage(err))
     } finally {
       setLoading(false)
     }
   }
+
+  const { markSaved } = useUnsavedChanges(form.formState.isDirty, loading)
 
   function onInvalid(errors: FieldErrors<PurchaseOrderFormData>) {
     const message = firstFormError(errors) ?? "Please check the required fields and try again."
@@ -272,7 +277,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
               <Label>Supplier *</Label>
               <Select
                 value={form.watch("supplier_id")}
-                onValueChange={(v) => form.setValue("supplier_id", v, { shouldValidate: true })}
+                onValueChange={(v) => form.setValue("supplier_id", v, { shouldValidate: true, shouldDirty: true })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select a supplier" />
@@ -293,14 +298,14 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
               <Label>Order Date</Label>
               <DatePicker
                 value={form.watch("order_date")}
-                onChange={(v) => form.setValue("order_date", v, { shouldValidate: true })}
+                onChange={(v) => form.setValue("order_date", v, { shouldValidate: true, shouldDirty: true })}
               />
             </div>
             <div className="space-y-1.5">
               <Label>Expected Delivery</Label>
               <DatePicker
                 value={form.watch("expected_date")}
-                onChange={(v) => form.setValue("expected_date", v)}
+                onChange={(v) => form.setValue("expected_date", v, { shouldDirty: true })}
               />
             </div>
           </div>
@@ -412,7 +417,7 @@ export function PurchaseOrderForm({ materials, suppliers }: PurchaseOrderFormPro
                       delete itemPriceDefaults.current[field.id]
                       setPriceDates((current) => ({ ...current, [field.id]: null }))
                       setPriceLoading((current) => ({ ...current, [field.id]: true }))
-                      form.setValue(`items.${index}.material_id`, id, { shouldValidate: true })
+                      form.setValue(`items.${index}.material_id`, id, { shouldValidate: true, shouldDirty: true })
                       form.setValue(`items.${index}.unit_price`, Number.NaN)
                       form.setValue(`items.${index}.weight_kg`, null)
                       setCircleKgInputs((current) => ({ ...current, [field.id]: "" }))

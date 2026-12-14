@@ -1,5 +1,8 @@
 "use client"
 
+import { saveFailureMessage } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
+
 import { useState } from "react"
 import { useRouter } from "@/lib/portal/navigation"
 import { useForm } from "react-hook-form"
@@ -71,16 +74,19 @@ export function StockAdjustmentForm({ material }: StockAdjustmentFormProps) {
         return
       }
       toast.success("Stock adjustment saved")
+      markSaved()
       router.push(`/inventory/${material.id}`)
       router.refresh()
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Something went wrong"
+      const msg = saveFailureMessage(err)
       setError(msg)
       toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
+
+  const { markSaved } = useUnsavedChanges(form.formState.isDirty, isSubmitting)
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -109,7 +115,7 @@ export function StockAdjustmentForm({ material }: StockAdjustmentFormProps) {
                   form.setValue(
                     "type",
                     value as StockAdjustmentFormData["type"],
-                    { shouldValidate: true }
+                    { shouldValidate: true, shouldDirty: true }
                   )
                 }
               >

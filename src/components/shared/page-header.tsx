@@ -38,15 +38,15 @@ export function PageHeader({
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumbs items={breadcrumbs} />
       )}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 space-y-1 break-words">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
           {description && (
             <p className="max-w-3xl text-sm text-muted-foreground sm:text-base">{description}</p>
           )}
         </div>
         {children && (
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">{children}</div>
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end">{children}</div>
         )}
       </div>
     </div>

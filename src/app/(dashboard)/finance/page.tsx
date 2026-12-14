@@ -199,7 +199,7 @@ export default async function FinanceDashboardPage() {
             <CardTitle className="text-base">Receivables Aging</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <AgingBucket label="Current" amount={receivablesAging.current} color="text-emerald-600" />
               <AgingBucket label="1-30 days" amount={receivablesAging.thirtyDays} color="text-amber-600" />
               <AgingBucket label="31-60 days" amount={receivablesAging.sixtyDays} color="text-orange-600" />
@@ -213,7 +213,7 @@ export default async function FinanceDashboardPage() {
             <CardTitle className="text-base">Payables Aging</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <AgingBucket label="Current" amount={payablesAging.current} color="text-emerald-600" />
               <AgingBucket label="1-30 days" amount={payablesAging.thirtyDays} color="text-amber-600" />
               <AgingBucket label="31-60 days" amount={payablesAging.sixtyDays} color="text-orange-600" />

@@ -493,15 +493,17 @@ export async function getOrderCosting(orderId: string) {
   const poIds = (poLinks ?? []).map((l) => l.purchase_order_id)
 
   const orderPoPrices = new Map<string, number>()
+  const orderPlatePrices = new Map<string, number | null>()
   if (poIds.length > 0) {
     const { data: poItems } = await supabase
       .from("purchase_order_items")
-      .select("material_id, unit_price, created_at")
+      .select("material_id, unit_price, ib_plate_price, created_at")
       .in("purchase_order_id", poIds)
       .order("created_at", { ascending: true })
     for (const i of poItems ?? []) {
       if (!i.material_id) continue
       orderPoPrices.set(i.material_id, i.unit_price) // last (most recent) wins
+      orderPlatePrices.set(i.material_id, i.ib_plate_price ?? null)
     }
   }
 
@@ -518,8 +520,14 @@ export async function getOrderCosting(orderId: string) {
       name: m.name,
       unit: m.unit,
       quantity: m.requiredQty,
+      quantity_exact: m.requiredQtyExact ?? m.requiredQty,
       unit_price: unitPrice,
       is_order_price: isOrderPrice,
+      circle_type: m.circle_type ?? null,
+      weight_kg: m.weight_kg ?? null,
+      diameter_mm: m.diameter_mm ?? null,
+      thickness_mm: m.thickness_mm ?? null,
+      ib_plate_price: orderPlatePrices.get(m.id) ?? null,
       line_cost: Math.round(m.requiredQty * unitPrice * 100) / 100,
     }
   })

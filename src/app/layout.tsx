@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Inter, DM_Serif_Display } from "next/font/google"
 import { Toaster } from "sonner"
 import { ThemeProvider } from "@/components/providers/theme-provider"
@@ -16,6 +16,11 @@ const dmSerif = DM_Serif_Display({
   weight: "400",
   subsets: ["latin"],
 })
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+}
 
 export const metadata: Metadata = {
   title: {

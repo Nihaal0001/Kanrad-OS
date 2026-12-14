@@ -28,8 +28,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { todayIST } from "@/lib/utils"
+import { todayIST, friendlyError } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { runSave } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 
 interface PaymentFormProps {
   invoiceId: string
@@ -61,7 +63,7 @@ export function PaymentForm({ invoiceId, invoiceNumber, outstanding, trigger }: 
     setValue,
     watch,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<PaymentFormData>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
@@ -75,27 +77,31 @@ export function PaymentForm({ invoiceId, invoiceNumber, outstanding, trigger }: 
   })
 
   const method = watch("method")
+  const { markSaved, confirmClose } = useUnsavedChanges(open && isDirty, loading)
 
   async function onSubmit(data: PaymentFormData) {
-    setLoading(true)
     setError(null)
-    const result = await submitOnce("createPayment", (request_id) => createPayment({ ...data, request_id }))
-    setLoading(false)
+    const result = await runSave(
+      () => submitOnce("createPayment", (request_id) => createPayment({ ...data, request_id }), invoiceId),
+      setLoading, message => { setError(message); toast.error(message) }
+    )
+    if (!result) return
 
     if (result.error) {
-      setError(result.error)
-      toast.error(result.error)
+      setError(friendlyError(result.error))
+      toast.error(friendlyError(result.error))
       return
     }
 
     toast.success("Payment recorded")
+    markSaved()
     reset()
     setOpen(false)
     router.refresh()
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={next => { if (next || confirmClose()) setOpen(next) }}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button size="sm">
@@ -108,9 +114,9 @@ export function PaymentForm({ invoiceId, invoiceNumber, outstanding, trigger }: 
         <DialogHeader>
           <DialogTitle>Record Payment — {invoiceNumber}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
+        <form aria-busy={loading} onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
           {error && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}
             </div>
           )}
@@ -137,7 +143,7 @@ export function PaymentForm({ invoiceId, invoiceNumber, outstanding, trigger }: 
             <Label>Payment Method *</Label>
             <Select
               value={method}
-              onValueChange={(v) => setValue("method", v as PaymentFormData["method"])}
+              onValueChange={(v) => setValue("method", v as PaymentFormData["method"], { shouldDirty: true })}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -181,12 +187,12 @@ export function PaymentForm({ invoiceId, invoiceNumber, outstanding, trigger }: 
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button type="button" variant="outline" disabled={loading} onClick={() => { if (confirmClose()) setOpen(false) }}>
               Cancel
             </Button>
             <Button type="submit" disabled={loading}>
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save Payment
+              {loading ? "Saving…" : "Save Payment"}
             </Button>
           </div>
         </form>

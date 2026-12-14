@@ -1,5 +1,7 @@
 "use client"
 
+import { runSave } from "@/lib/save-feedback"
+
 import { useState, useMemo } from "react"
 import Link from "@/components/portal/link"
 import { useRouter } from "@/lib/portal/navigation"
@@ -7,6 +9,9 @@ import { toast } from "sonner"
 import { Calculator, IndianRupee, Pencil, Save } from "lucide-react"
 
 import { upsertOrderCosting } from "@/actions/finance"
+import { circleCostingUnitCost, costingLineAmounts, isCircleMaterial, type CircleCostable } from "@/lib/costing"
+import { useCircleCosting } from "./circle-costing-context"
+import { CirclePlatePrice } from "./circle-plate-price"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -20,14 +25,16 @@ import {
   CardDescription,
 } from "@/components/ui/card"
 
-export interface OrderCostingMaterial {
+export interface OrderCostingMaterial extends Pick<CircleCostable, "circle_type" | "weight_kg" | "diameter_mm" | "thickness_mm"> {
   id: string
   name: string
   unit: string
   /** BOM quantity required for the order's full total_quantity (not per unit) */
   totalQtyForOrder: number
+  preciseTotalQtyForOrder?: number
   unitPrice: number
   isOrderPrice: boolean
+  ibPlatePrice?: number | null
 }
 
 interface Props {
@@ -59,6 +66,7 @@ export function OrderCostingCalculator({
   existing,
 }: Props) {
   const router = useRouter()
+  const { rate: circleRate, platePrices } = useCircleCosting()
   const baseQty = initialQuantity > 0 ? initialQuantity : 1
   const [quantity, setQuantity] = useState(baseQty)
   const [laborCost, setLaborCost] = useState(existing ? Math.round((existing.labor_cost / baseQty) * 100) / 100 : 0)
@@ -69,14 +77,23 @@ export function OrderCostingCalculator({
 
   const bomLines = useMemo(() => {
     return materials.map((m) => {
-      const perUnitQty = baseQty > 0 ? m.totalQtyForOrder / baseQty : 0
-      const lineCost = perUnitQty * m.unitPrice
-      return { ...m, perUnitQty, lineCost }
+      const material = { ...m, cost_per_unit: m.unitPrice }
+      const isCircle = isCircleMaterial(material)
+      const plate = m.id in platePrices ? platePrices[m.id] : m.ibPlatePrice
+      const circlePrice = circleCostingUnitCost(material, m.unit, circleRate, plate)
+      const unitPrice = circlePrice ?? m.unitPrice
+      const totalQty = circlePrice != null ? m.preciseTotalQtyForOrder ?? m.totalQtyForOrder : m.totalQtyForOrder
+      const perUnitQty = baseQty > 0 ? totalQty / baseQty : 0
+      const amounts = costingLineAmounts(perUnitQty, unitPrice, quantity)
+      return { ...m, unitPrice, perUnitQty, lineCost: amounts.perUnitCost, batchCost: amounts.batchCost,
+        batchQuantity: amounts.batchQuantity, circleOverride: circlePrice != null,
+        needsCirclePrice: circleRate != null && isCircle && circlePrice == null }
     })
-  }, [materials, baseQty])
+  }, [materials, baseQty, circleRate, platePrices, quantity])
 
   const materialCostPerUnit = bomLines.reduce((s, l) => s + l.lineCost, 0)
-  const totalMaterialCost = materialCostPerUnit * quantity
+  const totalMaterialCost = bomLines.reduce((sum, line) => sum + line.batchCost, 0)
+  const incompleteCirclePricing = bomLines.some(line => line.needsCirclePrice)
   const totalLaborCost = laborCost * quantity
   const totalOverheadCost = overheadCost * quantity
   const totalOtherCost = otherCost * quantity
@@ -85,15 +102,18 @@ export function OrderCostingCalculator({
   const sellingPrice = costPerUnit * (1 + marginPct / 100)
 
   async function handleSave() {
-    setSaving(true)
-    const result = await upsertOrderCosting(orderId, {
+    if (incompleteCirclePricing) {
+      toast.error("Complete the missing circle weight or IB plate price before saving")
+      return
+    }
+    const result = await runSave(() => upsertOrderCosting(orderId, {
       material_cost: Math.round(totalMaterialCost * 100) / 100,
       labor_cost: Math.round(totalLaborCost * 100) / 100,
       overhead_cost: Math.round(totalOverheadCost * 100) / 100,
       other_cost: Math.round(totalOtherCost * 100) / 100,
-      notes: "",
-    })
-    setSaving(false)
+      notes: circleRate != null ? `Circle costing rate: ₹${circleRate}/kg. Batch quantity: ${quantity} units.` : "",
+    }), setSaving, message => toast.error(message))
+    if (!result) return
     if ("error" in result && result.error) {
       toast.error(result.error)
       return
@@ -114,7 +134,8 @@ export function OrderCostingCalculator({
                 Material Costs — {productName}
               </CardTitle>
               <CardDescription>
-                {orderNumber} · from BOM × actual purchase price (this order&apos;s PO price where one exists)
+                {circleRate != null ? `${orderNumber} · circle rate ₹${formatCurrency(circleRate)}/kg × BOM requirements × batch quantity`
+                  : <>{orderNumber} · from BOM × actual purchase price (this order&apos;s PO price where one exists)</>}
               </CardDescription>
             </div>
             {productId && (
@@ -144,8 +165,16 @@ export function OrderCostingCalculator({
                         {Math.round(line.perUnitQty * 10000) / 10000} {line.unit}
                         {" × "}
                         <span>₹{formatCurrency(line.unitPrice)}</span>
-                        {line.isOrderPrice && <span className="ml-1 text-blue-600 font-medium">(PO price)</span>}
+                        {line.circleOverride ? <span className="ml-1 text-blue-600 font-medium">(circle rate)</span>
+                          : line.isOrderPrice && <span className="ml-1 text-blue-600 font-medium">(PO price)</span>}
                       </p>
+                      {line.circleOverride && <p className="mt-1 text-xs text-muted-foreground">
+                        Batch: {line.batchQuantity.toLocaleString("en-IN", { maximumFractionDigits: 4 })} {line.unit} · ₹{formatCurrency(line.batchCost)}
+                      </p>}
+                      {circleRate != null && line.circle_type === "ib" && <CirclePlatePrice materialId={line.id} defaultPrice={line.ibPlatePrice} name={line.name} />}
+                      {line.needsCirclePrice && <p role="alert" className="mt-1 text-xs text-destructive">
+                        {line.circle_type === "ib" ? "Enter the IB plate price; set the circle weight/dimensions if missing." : "Set the circle weight or dimensions to calculate this rate."}
+                      </p>}
                     </div>
                     <p className="text-sm font-semibold tabular-nums shrink-0 ml-4">
                       ₹{formatCurrency(line.lineCost)}
@@ -205,7 +234,7 @@ export function OrderCostingCalculator({
               </div>
             </div>
             <div className="flex justify-end pt-1">
-              <Button size="sm" onClick={handleSave} disabled={saving}>
+              <Button size="sm" onClick={handleSave} disabled={saving || incompleteCirclePricing}>
                 <Save className="h-3.5 w-3.5" />
                 {saving ? "Saving…" : existing ? "Update Costing" : "Save Costing"}
               </Button>

@@ -49,3 +49,22 @@ test("client: IDs are tracked per action", () => {
   assert.notEqual(requestIdFor("a"), requestIdFor("b"))
   completeRequest("a"); completeRequest("b")
 })
+
+test("an uncertain or empty response does not rotate the submission ID", async () => {
+  const id = requestIdFor("uncertain")
+  await submitOnce("uncertain", async () => undefined)
+  assert.equal(requestIdFor("uncertain"), id)
+  await submitOnce("uncertain", async () => ({ error: "Check the list", alreadySaved: true }))
+  assert.equal(requestIdFor("uncertain"), id)
+  await assert.rejects(submitOnce("uncertain", async () => { throw new Error("network") }))
+  assert.equal(requestIdFor("uncertain"), id)
+  completeRequest("uncertain")
+})
+
+test("different invoice forms cannot share a pending payment submission", () => {
+  const a = requestIdFor("payment", "invoice-a"), b = requestIdFor("payment", "invoice-b")
+  assert.notEqual(a, b)
+  completeRequest("payment", "invoice-a")
+  assert.equal(requestIdFor("payment", "invoice-b"), b)
+  completeRequest("payment", "invoice-b")
+})

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { headers } from "next/headers"
 
 import { PORTAL_HEADER, portalFromHeader, schemaFor, type Portal } from "@/lib/portal/shared"
+import { fetchReadWithRetry } from "@/lib/read-fetch"
 
 // Cached reads run outside the request, where headers() is not allowed, so the cache wrapper
 // carries the portal in here instead.
@@ -35,5 +36,5 @@ export const portalFetch: typeof fetch = async (input, init) => {
   const merged = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
   merged.set("Accept-Profile", schema) // reads
   merged.set("Content-Profile", schema) // writes
-  return fetch(input, { ...init, headers: merged })
+  return fetchReadWithRetry(input, { ...init, headers: merged })
 }

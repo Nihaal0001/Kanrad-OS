@@ -1,5 +1,8 @@
 "use client"
 
+import { saveFailureMessage } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
+
 import { useState } from "react"
 import { useRouter } from "@/lib/portal/navigation"
 import { useForm } from "react-hook-form"
@@ -79,7 +82,7 @@ export function MaterialForm({ material, categories }: MaterialFormProps) {
   const isCircle = form.watch("is_circle")
 
   function handleCircleToggle(checked: boolean) {
-    form.setValue("is_circle", checked)
+    form.setValue("is_circle", checked, { shouldDirty: true })
     if (checked) form.setValue("unit", "pcs") // circles are stocked in pcs, ordered in kg on POs
   }
 
@@ -96,6 +99,7 @@ export function MaterialForm({ material, categories }: MaterialFormProps) {
           return
         }
         toast.success("Material updated")
+        markSaved()
         router.push(`/inventory/${material.id}`)
       } else {
         const result = await createMaterial(data)
@@ -107,17 +111,20 @@ export function MaterialForm({ material, categories }: MaterialFormProps) {
         if (result && "data" in result && result.data) {
           if ("warning" in result && result.warning) toast.warning(result.warning)
           else toast.success("Material created")
+          markSaved()
           router.push(`/inventory/${result.data.id}`)
         }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Something went wrong"
+      const msg = saveFailureMessage(err)
       setError(msg)
       toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
+
+  const { markSaved } = useUnsavedChanges(form.formState.isDirty, isSubmitting)
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -174,7 +181,7 @@ export function MaterialForm({ material, categories }: MaterialFormProps) {
               <Select
                 value={form.watch("category_id") || ""}
                 onValueChange={(value) =>
-                  form.setValue("category_id", value, { shouldValidate: true })
+                  form.setValue("category_id", value, { shouldValidate: true, shouldDirty: true })
                 }
               >
                 <SelectTrigger>
@@ -197,7 +204,7 @@ export function MaterialForm({ material, categories }: MaterialFormProps) {
               <Select
                 value={form.watch("unit")}
                 onValueChange={(value) =>
-                  form.setValue("unit", value, { shouldValidate: true })
+                  form.setValue("unit", value, { shouldValidate: true, shouldDirty: true })
                 }
               >
                 <SelectTrigger>

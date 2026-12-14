@@ -198,6 +198,7 @@ export async function getMaterialsForOrders(orderIds: string[]) {
   return [...byId.values()]
     .map((m) => ({
       ...m,
+      requiredQtyExact: m.requiredQty,
       requiredQty: Math.round(m.requiredQty * 100) / 100,
       shortage: Math.round(m.shortage * 100) / 100,
       category_name: (m.category as { name: string } | null)?.name ?? null,
@@ -533,9 +534,12 @@ export async function applyCirclePricing(aluPricePerKg: number) {
     if (updateError) return { error: updateError.message }
   }
 
-  revalidateTag("materials", {})
-  revalidatePath("/master-inventory")
-  revalidatePath("/inventory")
+  updateTag("materials")
+  updateTag("bom")
+  await revalidatePortalPath("/master-inventory")
+  await revalidatePortalPath("/inventory")
+  await revalidatePortalPath("/finance/costing", "layout")
+  await revalidatePortalPath("/products/costing")
 
   await logAudit({
     entityType: "material",

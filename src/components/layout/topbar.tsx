@@ -3,6 +3,7 @@
 import Link from "@/components/portal/link"
 import { Bell, Check, ChevronDown, Moon, Search, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
+import { confirmSignOut } from "@/lib/unsaved-changes"
 
 import { usePortal, usePortalHref } from "@/components/portal/portal-context"
 import { Button } from "@/components/ui/button"
@@ -155,6 +156,7 @@ function UserMenu({
         <DropdownMenuItem
           className="text-destructive focus:text-destructive cursor-pointer"
           onSelect={async () => {
+            if (!confirmSignOut()) return
             await fetch(href("/api/auth/logout"), { method: "POST" })
             window.location.replace(new URL("/auth/login", window.location.origin))
           }}

@@ -26,6 +26,8 @@ import {
 import { ProductSelect } from "@/components/orders/product-select"
 import { Separator } from "@/components/ui/separator"
 import { submitOnce } from "@/lib/request-id"
+import { saveFailureMessage } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { GstRateField } from "@/components/orders/gst-rate-field"
 
 interface BomProduct {
@@ -79,6 +81,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
   })
 
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "items" })
+  const { markSaved } = useUnsavedChanges(form.formState.isDirty, isSubmitting)
 
   const watchedItems = form.watch("items")
   const orderValue = watchedItems.reduce(
@@ -87,7 +90,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
   )
 
   function handleProductChange(idx: number, productName: string) {
-    form.setValue(`items.${idx}.product_variant`, productName, { shouldValidate: true })
+    form.setValue(`items.${idx}.product_variant`, productName, { shouldValidate: true, shouldDirty: true })
     const product = products.find((p) => p.name === productName)
     if (product && product.materialCost > 0) {
       form.setValue(`items.${idx}.unit_price`, Math.round(product.materialCost * 100) / 100)
@@ -106,14 +109,15 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
         const result = await updateOrder(order.id, submitData)
         if (result && "error" in result && result.error) { setError(result.error); toast.error(result.error); return }
         toast.success("Order updated")
+        markSaved()
         router.push(`/orders/${order.id}`)
       } else {
         const result = await submitOnce("createOrder", (request_id) => createOrder({ ...submitData, request_id }))
         if (result && "error" in result && result.error) { setError(result.error); toast.error(result.error); return }
-        if (result && "data" in result && result.data) { toast.success("Order created"); router.push("/orders") }
+        if (result && "data" in result && result.data) { toast.success("Order created"); markSaved(); router.push("/orders") }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Something went wrong"
+      const msg = saveFailureMessage(err)
       setError(msg); toast.error(msg)
     } finally {
       setIsSubmitting(false)
@@ -140,7 +144,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
             <CustomerSelect
               value={form.watch("customer_id")}
               onChange={(value) => {
-                form.setValue("customer_id", value, { shouldValidate: true })
+                form.setValue("customer_id", value, { shouldValidate: true, shouldDirty: true })
                 const c = customers.find((x) => x.id === value)
                 form.setValue("payment_terms", c?.payment_terms ?? 30, { shouldValidate: true })
               }}
@@ -173,7 +177,7 @@ export function OrderForm({ order, customers, products = [] }: OrderFormProps) {
             )}
           </div>
 
-          <GstRateField value={form.watch("gst_rate")} onChange={(v) => form.setValue("gst_rate", v, { shouldValidate: true })} />
+          <GstRateField value={form.watch("gst_rate")} onChange={(v) => form.setValue("gst_rate", v, { shouldValidate: true, shouldDirty: true })} />
 
           {/* Deadline */}
           <div className="space-y-2">

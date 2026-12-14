@@ -5,6 +5,7 @@ import { getOrderCostings } from "@/actions/finance"
 import { PageHeader } from "@/components/shared/page-header"
 import { EmptyState } from "@/components/shared/empty-state"
 import { OrderCostingPicker } from "@/components/finance/order-costing-picker"
+import { CirclePricing } from "@/components/finance/circle-pricing"
 
 export default async function CostingPage() {
   const [orders, costings] = await Promise.all([
@@ -29,6 +30,8 @@ export default async function CostingPage() {
         title="Costing"
         description="Calculate an order's cost from its BOM + additional expenses"
       />
+
+      <div className="mb-6"><CirclePricing /></div>
 
       {costableOrders.length === 0 ? (
         <EmptyState

@@ -10,9 +10,15 @@ const Table = React.forwardRef<
   // reliably across browsers — nesting `sticky` inside a div that only
   // scrolls horizontally (no vertical scroll of its own) is a known
   // cross-browser gotcha that silently breaks header freezing.
-  <div className="relative max-h-[calc(100vh-280px)] w-full overflow-auto">
+  <div
+    role="region"
+    aria-label="Scrollable table"
+    tabIndex={0}
+    className="relative max-h-[max(12rem,calc(100dvh-280px))] w-full min-w-0 max-w-full overflow-auto overscroll-contain lg:max-h-[calc(100vh-280px)]"
+  >
     <table
       ref={ref}
+      data-responsive-table=""
       className={cn("w-full caption-bottom text-sm", className)}
       {...props}
     />

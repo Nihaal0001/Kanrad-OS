@@ -252,6 +252,7 @@ export function AIChatWidget() {
       {/* Chat panel */}
       {open && (
         <div
+          data-responsive-chat=""
           className={cn(
             "flex flex-col",
             "w-[380px] max-h-[600px] rounded-2xl",
@@ -446,13 +447,14 @@ export function AIChatWidget() {
               agentMode ? "bg-blue-500/10 border border-blue-400/20" : "bg-accent/50"
             )}>
               <input
+                data-touch-input=""
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={agentMode ? "Tell me what to do…" : "Ask anything about your factory…"}
                 disabled={loading || transcribing || recording}
-                className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:opacity-50"
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:opacity-50"
               />
               <Button
                 variant={recording ? "destructive" : "ghost"}

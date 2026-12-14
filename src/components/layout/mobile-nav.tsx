@@ -4,6 +4,7 @@ import Link from "@/components/portal/link"
 import { usePathname } from "@/lib/portal/navigation"
 import { LogOut } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { confirmSignOut } from "@/lib/unsaved-changes"
 
 import { cn } from "@/lib/utils"
 import { getFilteredFlatNavItems, isNavItemActive } from "@/lib/constants"
@@ -26,6 +27,7 @@ export function MobileNav({ open, onOpenChange, allowedPermissions }: MobileNavP
   const items = getFilteredFlatNavItems(allowedPermissions)
 
   async function handleLogout() {
+    if (!confirmSignOut()) return
     const supabase = createClient()
     await supabase.auth.signOut()
     window.location.replace(new URL("/auth/login", window.location.origin))

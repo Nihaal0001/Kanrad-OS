@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 
 import { calculateCircleWeight, CIRCLE_WEIGHT_FACTOR } from "@/lib/circle-calc"
-import { bomUnitCost, circleLineFromKg, circleWeightFor, effectiveCostPerUnit, ibCircleUnitPrice, isCircleMaterial, itemPricePerKg, savedItemPrice, stockValue } from "@/lib/costing"
+import { bomUnitCost, circleLineFromKg, circleWeightFor, effectiveCostPerUnit, ibCircleUnitPrice, isCircleMaterial, itemPricePerKg, savedItemPrice, stockValue, circleCostingUnitCost, costingLineAmounts } from "@/lib/costing"
 
 test("circle weight = dia x dia x thickness x factor (non-IB)", () => {
   const w = calculateCircleWeight(272, 2.4, "Nonstick")
@@ -98,4 +98,59 @@ test("IB plate is subtracted before deriving aluminium rate from a saved piece p
   assert.equal(ibCircleUnitPrice(0.4, itemPricePerKg(material, 9)!, 9), 105)
   assert.equal(itemPricePerKg(material, 110), null, "a plate larger than the saved total cannot produce a valid aluminium rate")
   assert.equal(itemPricePerKg({ ...material, item_price: 0 }, 0), 0)
+})
+
+test("entered circle kg rate scales with BOM quantity, wastage and selected batch", () => {
+  const material = { name: "Alu Circle 263 x 2.9", unit: "pcs", cost_per_unit: 10, item_price: 999 }
+  const rate = 388
+  const weight = 263 * 263 * 2.9 * CIRCLE_WEIGHT_FACTOR
+  const unitCost = circleCostingUnitCost(material, "pcs", rate)!
+  assert.equal(unitCost, weight * rate, "the explicitly entered costing rate overrides the saved default")
+  const effectiveQty = 2 * 1.05 // two circles per product, with 5% wastage
+  const small = costingLineAmounts(effectiveQty, unitCost, 10)
+  const large = costingLineAmounts(effectiveQty, unitCost, 100)
+  assert.equal(small.batchQuantity, 21)
+  assert.ok(Math.abs(small.batchCost - effectiveQty * weight * rate * 10) < 1e-8)
+  assert.ok(Math.abs(large.batchCost - small.batchCost * 10) < 1e-8)
+  assert.equal(material.item_price, 999)
+  assert.equal(material.cost_per_unit, 10)
+})
+
+test("kg and pcs circle BOM lines produce the same costing for the same physical quantity", () => {
+  const material = { name: "272X2.4", unit: "kg", cost_per_unit: 100, weight_kg: 0.5 }
+  const weight = circleWeightFor(material)!
+  const fromPieces = costingLineAmounts(2, circleCostingUnitCost(material, "pcs", 300)!, 50)
+  const fromKg = costingLineAmounts(2 * weight, circleCostingUnitCost(material, "kg", 300)!, 50)
+  assert.ok(Math.abs(fromPieces.batchCost - fromKg.batchCost) < 1e-8)
+  const changed = costingLineAmounts(2 * weight, circleCostingUnitCost(material, "kg", 450)!, 50)
+  assert.ok(Math.abs(changed.batchCost - fromKg.batchCost * 1.5) < 1e-8)
+})
+
+test("circle quote preserves known IB plate cost and scales it with the batch", () => {
+  const material = { name: "IB Circle", unit: "pcs", cost_per_unit: 120, circle_type: "ib" as const, weight_kg: 0.4 }
+  assert.equal(circleCostingUnitCost(material, "pcs", 250), null, "unknown plate cost must be supplied")
+  const unitCost = circleCostingUnitCost(material, "pcs", 250, 5)!
+  assert.equal(unitCost, 105)
+  assert.equal(costingLineAmounts(1, unitCost, 100).batchCost, 10500)
+  assert.equal(circleCostingUnitCost(material, "kg", 250, 5), 262.5)
+  assert.equal(circleCostingUnitCost(material, "pcs", 250, 0), 100)
+  assert.equal(circleCostingUnitCost(material, "pcs", 250, -1), null)
+})
+
+test("circle rate does not reprice other materials and invalid or absent inputs do not become zero costs", () => {
+  const material = { name: "Carton", unit: "pcs", cost_per_unit: 20, item_price: 30 }
+  assert.equal(circleCostingUnitCost(material, "pcs", 388), null)
+  const circle = { ...material, name: "272X2.4" }
+  for (const rate of [null, 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(circleCostingUnitCost(circle, "pcs", rate), null)
+  }
+  assert.equal(circleCostingUnitCost({ ...circle, name: "Unknown circle", circle_type: "non_ib" }, "pcs", 388), null)
+})
+
+test("batch costs retain full precision rather than multiplying a rounded piece price", () => {
+  const material = { name: "272X2.4", unit: "pcs", cost_per_unit: 0 }
+  const unitCost = circleCostingUnitCost(material, "pcs", 237.5)!
+  const result = costingLineAmounts(1, unitCost, 1000)
+  assert.equal(result.batchCost, circleWeightFor(material)! * 237.5 * 1000)
+  assert.notEqual(result.batchCost, Math.round(unitCost * 100) / 100 * 1000)
 })

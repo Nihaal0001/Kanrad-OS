@@ -23,8 +23,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ExpenseCategoryDialog } from "./expense-category-dialog"
-import { todayIST } from "@/lib/utils"
+import { todayIST, friendlyError } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { runSave } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { PartyPicker } from "./party-picker"
 import { financePartyKey } from "@/lib/finance-party"
 
@@ -49,7 +51,7 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
     control,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<ExpenseFormData>({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
@@ -65,25 +67,26 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
   })
 
   const categoryId = watch("category_id")
+  const { markSaved } = useUnsavedChanges(isDirty, loading)
   const orderId = watch("order_id")
 
   async function onSubmit(data: ExpenseFormData) {
-    setLoading(true)
     setError(null)
-
-    const result = editId
+    const result = await runSave(async () => editId
       ? await updateExpense(editId, data)
-      : await submitOnce("createExpense", (request_id) => createExpense({ ...data, request_id }))
-
-    setLoading(false)
+      : await submitOnce("createExpense", (request_id) => createExpense({ ...data, request_id })),
+      setLoading, message => { setError(message); toast.error(message) }
+    )
+    if (!result) return
 
     if ("error" in result && result.error) {
-      setError(result.error)
-      toast.error(result.error)
+      setError(friendlyError(result.error))
+      toast.error(friendlyError(result.error))
       return
     }
 
     toast.success(editId ? "Expense updated" : "Expense recorded")
+    markSaved()
     router.push("/finance/expenses")
   }
 
@@ -93,9 +96,9 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
         <CardTitle>{editId ? "Edit Expense" : "Record Expense"}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form aria-busy={loading} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {error && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}
             </div>
           )}
@@ -106,7 +109,7 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
               <div className="flex gap-2">
                 <Select
                   value={categoryId}
-                  onValueChange={(v) => setValue("category_id", v)}
+                  onValueChange={(v) => setValue("category_id", v, { shouldDirty: true })}
                 >
                   <SelectTrigger className="flex-1">
                     <SelectValue placeholder="Select category" />
@@ -164,7 +167,7 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
               <Label>Order (optional)</Label>
               <Select
                 value={orderId || "none"}
-                onValueChange={(v) => setValue("order_id", v === "none" ? "" : v)}
+                onValueChange={(v) => setValue("order_id", v === "none" ? "" : v, { shouldDirty: true })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="No order" />
@@ -206,8 +209,8 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
           <PartyPicker
             value={watch("customer_id") ? financePartyKey("customer", watch("customer_id")) : financePartyKey("supplier", watch("supplier_id"))}
             onChange={party => {
-              setValue("customer_id", party?.kind === "customer" ? party.id : null)
-              setValue("supplier_id", party?.kind === "supplier" ? party.id : null)
+              setValue("customer_id", party?.kind === "customer" ? party.id : null, { shouldDirty: true })
+              setValue("supplier_id", party?.kind === "supplier" ? party.id : null, { shouldDirty: true })
             }}
           />
 
@@ -217,7 +220,7 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
             </Button>
             <Button type="submit" disabled={loading}>
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editId ? "Update Expense" : "Save Expense"}
+              {loading ? "Saving…" : editId ? "Update Expense" : "Save Expense"}
             </Button>
           </div>
         </form>

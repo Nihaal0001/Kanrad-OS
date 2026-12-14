@@ -1,5 +1,8 @@
 "use client"
 
+import { saveFailureMessage } from "@/lib/save-feedback"
+import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
+
 import { bomUnitCost, circlePieceWeightKg, defaultBomUnit, effectiveCostPerUnit, savedItemPrice } from "@/lib/costing"
 import { useState, useTransition } from "react"
 import { useRouter } from "@/lib/portal/navigation"
@@ -87,6 +90,8 @@ export function CreateProductSheet({ materials }: Props) {
     setOpen(true)
   }
 
+  const { markSaved, confirmClose } = useUnsavedChanges(open && form.formState.isDirty, isPending)
+
   function onSubmit(data: BomFormData) {
     startTransition(async () => {
       try {
@@ -96,12 +101,12 @@ export function CreateProductSheet({ materials }: Props) {
           return
         }
         toast.success("Product created")
+        markSaved()
         setOpen(false)
         router.refresh()
-      } catch {
+      } catch (error) {
         // Connection dropped: the product may or may not have been saved
-        toast.error("Connection dropped. Check the Products list to see if it saved before trying again.")
-        router.refresh()
+        toast.error(saveFailureMessage(error))
       }
     })
   }
@@ -113,7 +118,7 @@ export function CreateProductSheet({ materials }: Props) {
         New Product
       </Button>
 
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={next => { if (next || confirmClose()) setOpen(next) }}>
         <SheetContent side="right" className="w-full sm:max-w-2xl flex flex-col p-0">
           <SheetHeader className="px-6 pt-6 pb-4 border-b">
             <SheetTitle>New Product (BOM)</SheetTitle>
@@ -145,7 +150,7 @@ export function CreateProductSheet({ materials }: Props) {
                 <Label>Category</Label>
                 <Select
                   value={form.watch("category") || ""}
-                  onValueChange={(v) => form.setValue("category", v)}
+                  onValueChange={(v) => form.setValue("category", v, { shouldDirty: true })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select category" />
@@ -200,7 +205,7 @@ export function CreateProductSheet({ materials }: Props) {
                         <Select
                           value={item?.material_id || ""}
                           onValueChange={(v) => {
-                            form.setValue(`items.${index}.material_id`, v, { shouldValidate: true })
+                            form.setValue(`items.${index}.material_id`, v, { shouldValidate: true, shouldDirty: true })
                             const m = materialsMap[v]
                             if (m) form.setValue(`items.${index}.unit`, defaultBomUnit(m))
                           }}
@@ -246,7 +251,7 @@ export function CreateProductSheet({ materials }: Props) {
                           <Label className="text-xs">Unit</Label>
                           <Select
                             value={item?.unit || "kg"}
-                            onValueChange={(v) => form.setValue(`items.${index}.unit`, v)}
+                            onValueChange={(v) => form.setValue(`items.${index}.unit`, v, { shouldDirty: true })}
                           >
                             <SelectTrigger>
                               <SelectValue />
@@ -304,7 +309,7 @@ export function CreateProductSheet({ materials }: Props) {
             </div>
 
             <div className="border-t px-6 py-4 flex justify-end gap-3">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
+              <Button type="button" variant="outline" onClick={() => { if (confirmClose()) setOpen(false) }} disabled={isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={isPending}>

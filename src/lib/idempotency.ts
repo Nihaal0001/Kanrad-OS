@@ -2,36 +2,34 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isRequestId, requestKey } from "@/lib/request-key"
 import { decideClaim, type ClaimRow } from "@/lib/idempotency-state"
+import { isUncertainSaveError } from "@/lib/save-feedback"
 
 /** Extra field every protected create action accepts: the form's per-submission request ID. */
 export type WithRequestId = { request_id?: string }
 
 export const ALREADY_SAVED_MESSAGE = "This was already saved. Check the list before submitting again."
 export const STILL_PROCESSING_MESSAGE = "This is still being saved. Wait a moment, then check the list before submitting again."
-/** A claim that never finished (server crash) can be recovered after this long. */
+export const REVIEW_REQUIRED_MESSAGE = "The previous save could not be confirmed. Check the relevant list and ask an administrator to review it before creating another entry. It has not been submitted again."
+/** An unfinished claim needs review after this long, not automatic replay. */
 export const STALE_CLAIM_SECONDS = 120
 const MAX_STORED_RESULT_BYTES = 8000
 
 /**
- * At-most-once execution per submission, with an honest record of what happened.
+ * Duplicate protection per guarded submission, with an honest record of what happened.
  *
  * The form gives each submission a request ID: the SAME ID when the same submission is retried or
  * double-clicked, a NEW ID for a separate intentional submission (even with identical contents).
  * The ID is claimed in the database (primary key) before the write runs, and the claim row says:
  *   in_progress -> the write has started and is not confirmed. A retry is told it is "still being saved"
- *                  and is NEVER told it was saved. If the server crashed, the claim goes stale after
- *                  STALE_CLAIM_SECONDS and the next retry takes it over and runs again.
+ *                  and is NEVER told it was saved. Stale/uncertain saves require review; they are not replayed.
  *   completed   -> the write finished; the created record's type and id (and the returned result) are stored,
  *                  so a retry gets the SAME record back instead of an error or a second copy.
  *   failed      -> the write failed; a retry with the same ID runs again.
  * Claims are per portal (each portal's own schema table), so IDs never cross portals.
  * Calls without a request ID (server-side callers) run unprotected, exactly as before.
  *
- * Limit: the claim, the business write and the "completed" update are separate round trips (PostgREST has no
- * multi-statement transaction). If the server dies AFTER the write committed but BEFORE "completed" is stored,
- * the row stays in_progress; after STALE_CLAIM_SECONDS a retry would run the write again (a possible duplicate,
- * never a false "saved" message). A database function that does claim + write + completion in one transaction
- * closes this gap and is the intended next step for the highest-risk financial creates.
+ * The generic wrapper cannot prove whether an interrupted business write committed. It therefore keeps
+ * uncertain claims for review instead of retrying them. Invoice/payment atomic RPCs remain unchanged.
  */
 export async function withRequestId<A extends WithRequestId, R extends object>(
   action: string,
@@ -62,6 +60,7 @@ export async function withRequestId<A extends WithRequestId, R extends object>(
       return { error: ALREADY_SAVED_MESSAGE, alreadySaved: true } as unknown as R // legacy claim without a stored result
     }
     if (decision === "processing") return { error: STILL_PROCESSING_MESSAGE, processing: true } as unknown as R
+    if (decision === "review") return { error: REVIEW_REQUIRED_MESSAGE, reviewRequired: true } as unknown as R
     // takeover: conditional on the state we read, so only ONE concurrent retry wins
     const { data: won } = await admin.from("request_dedupe")
       .update({ status: "in_progress", updated_at: nowIso(), error: null })
@@ -69,7 +68,8 @@ export async function withRequestId<A extends WithRequestId, R extends object>(
     if (!won || won.length === 0) return { error: STILL_PROCESSING_MESSAGE, processing: true } as unknown as R
     claimed = true
   } else {
-    console.error("[withRequestId] claim failed, running without protection:", insertError.message)
+    console.error("[withRequestId] claim unavailable:", insertError.code)
+    return { error: "The duplicate-safety check is unavailable. Nothing was submitted. Please try again when the connection is restored." } as unknown as R
   }
 
   const finish = async (patch: Record<string, unknown>) => {
@@ -78,7 +78,9 @@ export async function withRequestId<A extends WithRequestId, R extends object>(
   try {
     const result = await run(rest)
     if ("error" in result && result.error) {
-      await finish({ status: "failed", error: String(result.error).slice(0, 300) })
+      const message = String(result.error)
+      await finish({ status: isUncertainSaveError(message) ? "in_progress" : "failed", error: message.slice(0, 300) })
+      if (isUncertainSaveError(message)) return { ...result, error: REVIEW_REQUIRED_MESSAGE, reviewRequired: true } as R
     } else {
       const id = extractRecordId(result)
       const json = JSON.stringify(result)
@@ -89,7 +91,8 @@ export async function withRequestId<A extends WithRequestId, R extends object>(
     }
     return result
   } catch (err) {
-    await finish({ status: "failed", error: (err instanceof Error ? err.message : "error").slice(0, 300) })
+    // An exception can happen after the business write committed. Never make it replayable.
+    await finish({ status: "in_progress", error: "Save outcome unconfirmed; review required" })
     throw err
   }
 }
@@ -101,8 +104,8 @@ function extractRecordId(result: object): string | null {
   return typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? id : null
 }
 
-/** Housekeeping: drop claims older than a day. */
+/** Housekeeping: retain completed and uncertain claims to prevent delayed duplicate submissions. */
 export async function pruneRequestClaims(): Promise<void> {
   const admin = createAdminClient()
-  await admin.from("request_dedupe").delete().lt("updated_at", new Date(Date.now() - 86400000).toISOString())
+  await admin.from("request_dedupe").delete().eq("status", "failed").lt("updated_at", new Date(Date.now() - 86400000).toISOString())
 }
