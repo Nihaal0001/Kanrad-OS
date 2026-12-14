@@ -25,6 +25,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { todayIST } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { PartyPicker } from "./party-picker"
+import { financePartyKey } from "@/lib/finance-party"
 
 const INDIAN_STATES = [
   "Andaman and Nicobar Islands",
@@ -505,6 +507,12 @@ export function InvoiceForm({ orders, preloadedOrder, preloadedOrderId, orgGstin
           rows={3}
         />
       </div>
+
+      <PartyPicker kind="customer" label="Link customer (optional)" value={financePartyKey("customer", watch("customer_id"))}
+        onChange={party => {
+          setValue("customer_id", party?.id ?? "")
+          if (party) setValue("customer_name", party.name)
+        }} />
 
       <div className="flex justify-end gap-3">
         <Button type="button" variant="outline" onClick={() => router.back()}>

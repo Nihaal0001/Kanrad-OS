@@ -576,6 +576,8 @@ export type ChartOfAccount = {
 
 export type JournalEntry = {
   id: string
+  customer_id?: string | null
+  supplier_id?: string | null
   entry_date: string
   description: string
   reference_type: string | null

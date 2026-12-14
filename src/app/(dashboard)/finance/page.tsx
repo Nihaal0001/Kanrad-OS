@@ -32,6 +32,8 @@ const ExpenseBreakdownChart = nextDynamic(() => import("@/components/finance/exp
 })
 import { TopPartiesCard } from "@/components/finance/top-parties-card"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PartyFinanceExplorer } from "@/components/finance/party-finance-explorer"
+import { todayIST } from "@/lib/payment-terms"
 
 export const dynamic = "force-dynamic"
 
@@ -288,6 +290,7 @@ export default async function FinanceDashboardPage() {
           </CardContent>
         </Card>
       </div>
+      <PartyFinanceExplorer today={todayIST()} />
     </>
   )
 }

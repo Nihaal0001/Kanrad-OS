@@ -25,6 +25,8 @@ import {
 import { ExpenseCategoryDialog } from "./expense-category-dialog"
 import { todayIST } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { PartyPicker } from "./party-picker"
+import { financePartyKey } from "@/lib/finance-party"
 
 interface ExpenseFormProps {
   categories: { id: string; name: string }[]
@@ -53,6 +55,8 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
     defaultValues: {
       category_id: defaultValues?.category_id ?? "",
       order_id: defaultValues?.order_id ?? "",
+      customer_id: defaultValues?.customer_id,
+      supplier_id: defaultValues?.supplier_id,
       amount: defaultValues?.amount ?? undefined,
       expense_date: defaultValues?.expense_date ?? today,
       description: defaultValues?.description ?? "",
@@ -198,6 +202,14 @@ export function ExpenseForm({ categories, orders, editId, defaultValues }: Expen
               placeholder="Additional notes (optional)"
             />
           </div>
+
+          <PartyPicker
+            value={watch("customer_id") ? financePartyKey("customer", watch("customer_id")) : financePartyKey("supplier", watch("supplier_id"))}
+            onChange={party => {
+              setValue("customer_id", party?.kind === "customer" ? party.id : null)
+              setValue("supplier_id", party?.kind === "supplier" ? party.id : null)
+            }}
+          />
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => router.back()}>

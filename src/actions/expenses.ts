@@ -134,6 +134,8 @@ async function createExpenseImpl(formData: ExpenseFormData) {
     .insert({
       category_id: validated.category_id,
       order_id: validated.order_id || null,
+      ...(validated.customer_id !== undefined ? { customer_id: validated.customer_id || null } : {}),
+      ...(validated.supplier_id !== undefined ? { supplier_id: validated.supplier_id || null } : {}),
       amount: validated.amount,
       expense_date: validated.expense_date,
       description: validated.description || null,
@@ -186,6 +188,8 @@ export async function createImportedExpense(
       description: validated.description || null,
       notes: validated.notes || null,
       receipt_url: formData.receipt_url || null,
+      ...(validated.customer_id !== undefined ? { customer_id: validated.customer_id || null } : {}),
+      ...(validated.supplier_id !== undefined ? { supplier_id: validated.supplier_id || null } : {}),
     })
     .select()
     .single()
@@ -226,6 +230,8 @@ export async function updateExpense(id: string, formData: ExpenseFormData) {
     .update({
       category_id: validated.category_id,
       order_id: validated.order_id || null,
+      ...(validated.customer_id !== undefined ? { customer_id: validated.customer_id || null } : {}),
+      ...(validated.supplier_id !== undefined ? { supplier_id: validated.supplier_id || null } : {}),
       amount: validated.amount,
       expense_date: validated.expense_date,
       description: validated.description || null,

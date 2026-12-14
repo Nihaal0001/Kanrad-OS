@@ -5,6 +5,7 @@ import { todayIST } from "@/lib/payment-terms"
 import { PageHeader } from "@/components/shared/page-header"
 import { UpcomingPayments } from "@/components/finance/upcoming-payments"
 import { EmptyState } from "@/components/shared/empty-state"
+import { PartyFinanceExplorer } from "@/components/finance/party-finance-explorer"
 
 export const dynamic = "force-dynamic"
 
@@ -27,6 +28,7 @@ export default async function UpcomingPaymentsPage() {
       ) : (
         <UpcomingPayments payments={payments} today={todayIST()} />
       )}
+      <PartyFinanceExplorer today={todayIST()} />
     </>
   )
 }

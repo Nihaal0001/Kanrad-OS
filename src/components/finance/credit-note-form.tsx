@@ -20,11 +20,14 @@ import {
 } from "@/components/ui/select"
 import { todayIST } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { PartyPicker } from "./party-picker"
+import { financePartyKey } from "@/lib/finance-party"
 
 interface Invoice {
   id: string
   invoice_number: string
   customer_name: string
+  customer_id?: string | null
   total_amount: number
 }
 
@@ -44,6 +47,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
     defaultValues: {
       invoice_id: prefillInvoiceId ?? "",
       customer_name: prefillInvoice?.customer_name ?? "",
+      customer_id: prefillInvoice?.customer_id ?? "",
       issue_date: todayIST(),
       tax_rate: 18,
       items: [{ description: "", quantity: 1, unit_price: 0, amount: 0 }],
@@ -67,6 +71,7 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
     if (inv) {
       form.setValue("invoice_id", invoiceId)
       form.setValue("customer_name", inv.customer_name)
+      form.setValue("customer_id", inv.customer_id ?? "")
     }
   }
 
@@ -252,6 +257,12 @@ export function CreditNoteForm({ invoices, prefillInvoiceId }: Props) {
           {...form.register("notes")}
         />
       </div>
+
+      <PartyPicker kind="customer" label="Link customer (optional)" value={financePartyKey("customer", form.watch("customer_id"))}
+        onChange={party => {
+          form.setValue("customer_id", party?.id ?? "")
+          if (party) form.setValue("customer_name", party.name)
+        }} />
 
       <div className="flex justify-end gap-3">
         <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>

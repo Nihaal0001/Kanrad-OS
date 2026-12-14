@@ -37,6 +37,8 @@ export const expenseImportDraftSchema = z.object({
   target_type: z.literal("expense"),
   category_id: z.string().min(1, "Category is required"),
   order_id: z.string().optional().or(z.literal("")),
+  customer_id: z.union([z.string().uuid(), z.literal("")]).nullable().optional(),
+  supplier_id: z.union([z.string().uuid(), z.literal("")]).nullable().optional(),
   amount: z.number().positive("Amount must be greater than 0"),
   expense_date: z.string().min(1, "Expense date is required"),
   description: z.string().optional().or(z.literal("")),

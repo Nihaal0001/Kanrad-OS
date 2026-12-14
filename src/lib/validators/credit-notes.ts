@@ -10,6 +10,7 @@ export const creditNoteItemSchema = z.object({
 export const creditNoteSchema = z.object({
   invoice_id: z.string().optional().or(z.literal("")),
   order_id: z.string().optional().or(z.literal("")),
+  customer_id: z.union([z.string().uuid(), z.literal("")]).nullable().optional(),
   customer_name: z.string().min(1, "Customer name required"),
   customer_gst: z.string().optional().or(z.literal("")),
   issue_date: z.string().min(1, "Issue date required"),

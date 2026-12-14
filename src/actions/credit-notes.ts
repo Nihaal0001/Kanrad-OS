@@ -53,6 +53,7 @@ async function createCreditNoteImpl(formData: CreditNoteFormData) {
     .insert({
       invoice_id: validated.invoice_id || null,
       order_id: validated.order_id || null,
+      customer_id: validated.customer_id || null,
       customer_name: validated.customer_name,
       customer_gst: validated.customer_gst || null,
       issue_date: validated.issue_date,

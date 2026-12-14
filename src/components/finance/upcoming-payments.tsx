@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000)
@@ -23,7 +24,7 @@ function dueLabel(days: number): string {
   return `In ${days} days`
 }
 
-function Row({ p, today }: { p: UpcomingPayment; today: string }) {
+function Row({ p, today, historical = false }: { p: UpcomingPayment; today: string; historical?: boolean }) {
   const days = daysBetween(today, p.due_date)
   const incoming = p.direction === "incoming"
   return (
@@ -42,13 +43,13 @@ function Row({ p, today }: { p: UpcomingPayment; today: string }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{p.party}</p>
         <p className="truncate text-xs text-muted-foreground">
-          {p.reference} · {incoming ? "to receive" : "to pay"}
+          {p.reference} · {historical ? p.status.replaceAll("_", " ") : incoming ? "to receive" : "to pay"}
         </p>
       </div>
       <div className="hidden text-right sm:block">
         <p className="text-sm">{formatDate(p.due_date)}</p>
-        <Badge variant={days < 0 ? "destructive" : days <= 7 ? "default" : "secondary"} className="text-xs">
-          {dueLabel(days)}
+        <Badge variant={historical ? "secondary" : days < 0 ? "destructive" : days <= 7 ? "default" : "secondary"} className="text-xs">
+          {historical ? p.status.replaceAll("_", " ") : dueLabel(days)}
         </Badge>
       </div>
       <p
@@ -123,9 +124,10 @@ function totals(rows: UpcomingPayment[]) {
   return { inc, out }
 }
 
-function CalendarView({ items, today }: { items: UpcomingPayment[]; today: string }) {
-  const [month, setMonth] = useState(today.slice(0, 7))
-  const [selected, setSelected] = useState(today)
+export function CalendarView({ items, today, historical = false }: { items: UpcomingPayment[]; today: string; historical?: boolean }) {
+  const initialDate = historical && items.length > 0 ? items[0].due_date : today
+  const [month, setMonth] = useState(initialDate.slice(0, 7))
+  const [selected, setSelected] = useState(initialDate)
 
   const byDay = useMemo(() => {
     const map = new Map<string, UpcomingPayment[]>()
@@ -204,7 +206,7 @@ function CalendarView({ items, today }: { items: UpcomingPayment[]; today: strin
                     "flex min-h-[72px] flex-col items-stretch gap-0.5 border-b border-r border-border p-1 text-left transition-colors hover:bg-muted/50 sm:min-h-[92px] sm:p-1.5",
                     !inMonth && "bg-muted/20 text-muted-foreground/60",
                     isSelected && "bg-primary/10 ring-1 ring-inset ring-primary",
-                    rows.length > 0 && date < today && "bg-destructive/5"
+                    !historical && rows.length > 0 && date < today && "bg-destructive/5"
                   )}
                 >
                   <span
@@ -230,6 +232,11 @@ function CalendarView({ items, today }: { items: UpcomingPayment[]; today: strin
                       {rows.length} item{rows.length > 1 ? "s" : ""}
                     </span>
                   )}
+                  {rows.map(row => (
+                    <span key={`${row.direction}-${row.id}`} className="truncate text-[10px] text-muted-foreground" title={row.party}>
+                      {row.party}
+                    </span>
+                  ))}
                 </button>
               )
             })}
@@ -240,7 +247,7 @@ function CalendarView({ items, today }: { items: UpcomingPayment[]; today: strin
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
         <div>
           <h3 className="text-base font-semibold">{formatDate(selected)}</h3>
-          <p className="text-xs text-muted-foreground">{dueLabel(daysBetween(today, selected))}</p>
+          <p className="text-xs text-muted-foreground">{historical ? "Party finance entries" : dueLabel(daysBetween(today, selected))}</p>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-lg border border-border bg-card p-2">
@@ -260,14 +267,14 @@ function CalendarView({ items, today }: { items: UpcomingPayment[]; today: strin
         </div>
         {dayRows.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
-            No payments on this day.
+            {historical ? "No entries on this day." : "No payments on this day."}
           </p>
         ) : (
           <div className="divide-y divide-border rounded-xl border border-border bg-card">
             {[...dayRows]
               .sort((a, b) => (a.direction === b.direction ? b.amount - a.amount : a.direction === "outgoing" ? -1 : 1))
               .map((p) => (
-                <Row key={`${p.direction}-${p.id}`} p={p} today={today} />
+                <Row key={`${p.direction}-${p.id}`} p={p} today={today} historical={historical} />
               ))}
           </div>
         )}
@@ -279,12 +286,16 @@ function CalendarView({ items, today }: { items: UpcomingPayment[]; today: strin
 export function UpcomingPayments({ payments, today }: { payments: UpcomingPayment[]; today: string }) {
   const [filter, setFilter] = useState<"all" | "incoming" | "outgoing">("all")
   const [view, setView] = useState<"list" | "calendar">("calendar")
+  const [partyFilter, setPartyFilter] = useState("all")
 
   const incoming = payments.filter((p) => p.direction === "incoming")
   const outgoing = payments.filter((p) => p.direction === "outgoing")
   const sum = (rows: UpcomingPayment[]) => rows.reduce((s, p) => s + p.amount, 0)
   const net = sum(incoming) - sum(outgoing)
-  const shown = filter === "all" ? payments : filter === "incoming" ? incoming : outgoing
+  const directionRows = filter === "all" ? payments : filter === "incoming" ? incoming : outgoing
+  const shown = partyFilter === "all" ? directionRows : directionRows.filter(p => p.party_key === partyFilter)
+  const parties = [...new Map(payments.filter(p => p.party_key).map(p => [p.party_key!, p])).values()]
+    .sort((a, b) => a.party.localeCompare(b.party))
 
   return (
     <div className="space-y-6">
@@ -341,6 +352,16 @@ export function UpcomingPayments({ payments, today }: { payments: UpcomingPaymen
         </div>
       </div>
 
+      <div className="max-w-sm space-y-1.5">
+        <label id="calendar-party-label" className="text-sm font-medium">Party</label>
+        <Select value={partyFilter} onValueChange={setPartyFilter}>
+          <SelectTrigger aria-labelledby="calendar-party-label"><SelectValue placeholder="All parties" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All parties</SelectItem>
+            {parties.map(p => <SelectItem key={p.party_key} value={p.party_key!}>{p.party} · {p.direction === "incoming" ? "Customer" : "Supplier"}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
       {view === "calendar" ? <CalendarView items={shown} today={today} /> : <Schedule items={shown} today={today} />}
     </div>
   )

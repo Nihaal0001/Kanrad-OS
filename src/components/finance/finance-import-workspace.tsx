@@ -37,6 +37,8 @@ import {
 } from "@/components/ui/select"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
+import { PartyPicker } from "./party-picker"
+import { financePartyKey } from "@/lib/finance-party"
 
 type BatchItemRecord = {
   id: string
@@ -848,6 +850,14 @@ export function FinanceImportWorkspace({
                             />
                           </div>
                         </div>
+
+                        <PartyPicker
+                          value={draft.customer_id ? financePartyKey("customer", draft.customer_id) : financePartyKey("supplier", draft.supplier_id)}
+                          onChange={party => updateDraft(current => ({ ...current,
+                            customer_id: party?.kind === "customer" ? party.id : null,
+                            supplier_id: party?.kind === "supplier" ? party.id : null,
+                          }))}
+                        />
 
                         {(draft.category_suggestions.length > 0 || draft.order_suggestions.length > 0) && (
                           <div className="rounded-2xl border border-sidebar-border/70 bg-sidebar-foreground/[0.02] p-4 text-sm">

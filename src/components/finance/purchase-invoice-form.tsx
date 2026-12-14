@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select"
 import { todayIST } from "@/lib/utils"
 import { submitOnce } from "@/lib/request-id"
+import { PartyPicker } from "./party-picker"
 
 const INDIAN_STATES = [
   "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam",
@@ -78,6 +79,7 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [selectedSupplier, setSelectedSupplier] = useState<string | null>(null)
 
   const today = todayIST()
 
@@ -396,6 +398,11 @@ export function PurchaseInvoiceForm({ purchaseOrders, orgGstin }: PurchaseInvoic
           </div>
         </CardContent>
       </Card>
+
+      <PartyPicker kind="supplier" label="Use supplier from master (optional)" value={selectedSupplier} onChange={party => {
+        setSelectedSupplier(party?.key ?? null)
+        if (party) setValue("supplier_name", party.name)
+      }} />
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => router.back()}>

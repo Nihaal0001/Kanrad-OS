@@ -18,6 +18,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatCurrency } from "@/lib/utils"
+import { financePartyKey } from "@/lib/finance-party"
+import { JournalPartyEditor } from "./journal-party-editor"
 
 const REF_COLORS: Record<string, string> = {
   invoice: "text-blue-600 border-blue-600/30",
@@ -137,6 +139,10 @@ function EntryRow({ entry, canDeleteEntries }: { entry: any; canDeleteEntries: b
                 </tr>
               </tbody>
             </table>
+            {(!entry.reference_id || entry.reference_type === "manual") && (
+              <JournalPartyEditor id={entry.id} initialKey={entry.customer_id
+                ? financePartyKey("customer", entry.customer_id) : financePartyKey("supplier", entry.supplier_id)} />
+            )}
           </TableCell>
         </TableRow>
       )}
