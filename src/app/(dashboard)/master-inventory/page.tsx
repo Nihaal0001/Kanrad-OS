@@ -7,6 +7,7 @@ import { ItemMasterTable } from "@/components/inventory/item-master-table"
 import { InactiveMaterialsPanel } from "@/components/inventory/inactive-materials-panel"
 import { AddMaterialSheet } from "@/components/inventory/add-material-sheet"
 import { getCurrentProfile } from "@/lib/auth-context"
+import { canCreateMaterial } from "@/lib/material-access"
 
 export default async function ItemMasterPage() {
   const [materials, categories, inactive, { user, profile }] = await Promise.all([
@@ -16,7 +17,7 @@ export default async function ItemMasterPage() {
     getCurrentProfile(),
   ])
   const isAdmin = profile?.role === "admin"
-  const canAdd = isAdmin && user?.id === "495f2f28-9a16-43bf-bc46-15cac6dcdb22"
+  const canAdd = canCreateMaterial(user?.id, profile)
 
   return (
     <>

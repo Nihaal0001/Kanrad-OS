@@ -18,7 +18,7 @@ import {
 import { logAudit } from "@/actions/audit"
 import { withRequestId, type WithRequestId } from "@/lib/idempotency"
 
-const MASTER_CREATOR_AUTH_ID = "495f2f28-9a16-43bf-bc46-15cac6dcdb22"
+import { canCreateMaterial } from "@/lib/material-access"
 
 async function requireAdmin() {
   const supabase = await createClient()
@@ -263,8 +263,8 @@ export async function createMaterial(formData: MaterialFormData) {
 
   const { data: creatorProfile } = await supabase
     .from("profiles").select("role, is_active").eq("auth_id", user.id).maybeSingle()
-  if (user.id !== MASTER_CREATOR_AUTH_ID || creatorProfile?.role !== "admin" || creatorProfile?.is_active !== true) {
-    return { error: "Only Karthik's admin account can add items to Master Inventory." }
+  if (!canCreateMaterial(user.id, creatorProfile)) {
+    return { error: "Only Karthik's or Nihaal's active admin account can add items to Master Inventory." }
   }
 
   // Strip the UI-only is_circle flag; clear circle fields if not a circle

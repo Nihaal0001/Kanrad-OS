@@ -9,6 +9,7 @@ import { logAudit } from "@/actions/audit"
 import { createInvoice } from "@/actions/finance"
 import { billDueDateFromToday } from "@/lib/payment-terms"
 import { withRequestId, type WithRequestId } from "@/lib/idempotency"
+import { canCreateMaterial } from "@/lib/material-access"
 
 const lineSchema = z.object({
   description: z.string().min(1, "Every line needs a description"),
@@ -88,8 +89,7 @@ async function confirmScannedBillImpl(input: ScannedBillPayload) {
   // Master Inventory creation rule before any new material is inserted.
   const { data: creatorProfile } = await supabase
     .from("profiles").select("role, is_active").eq("auth_id", user.id).maybeSingle()
-  const mayCreateMaterial = user.id === "495f2f28-9a16-43bf-bc46-15cac6dcdb22"
-    && creatorProfile?.role === "admin" && creatorProfile?.is_active === true
+  const mayCreateMaterial = canCreateMaterial(user.id, creatorProfile)
 
   if (p.direction === "sales") {
     const invNo = p.invoice_number?.trim()
@@ -159,7 +159,7 @@ async function confirmScannedBillImpl(input: ScannedBillPayload) {
       const nameKey = nm.name.trim().toLowerCase()
       const found = bySku.get(skuKey) ?? byName.get(nameKey)
       if (found) { resolved.push(found); continue }
-      if (!mayCreateMaterial) throw new Error("Only Karthik's admin account can add items to Master Inventory.")
+      if (!mayCreateMaterial) throw new Error("Only Karthik's or Nihaal's active admin account can add items to Master Inventory.")
       const { data: created, error } = await admin
         .from("materials")
         .insert({

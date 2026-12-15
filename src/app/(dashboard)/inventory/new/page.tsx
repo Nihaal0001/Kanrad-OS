@@ -3,10 +3,11 @@ import { PageHeader } from "@/components/shared/page-header"
 import { MaterialForm } from "@/components/inventory/material-form"
 import { getCurrentProfile } from "@/lib/auth-context"
 import { notFound } from "next/navigation"
+import { canCreateMaterial } from "@/lib/material-access"
 
 export default async function NewMaterialPage() {
   const { user, profile } = await getCurrentProfile()
-  if (user?.id !== "495f2f28-9a16-43bf-bc46-15cac6dcdb22" || profile?.role !== "admin") notFound()
+  if (!canCreateMaterial(user?.id, profile)) notFound()
   const categories = await getCategories()
 
   return (

@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/auth-context"
 import { circleWeightFor, isCircleMaterial, type CircleCostable } from "@/lib/costing"
 import { PageHeader } from "@/components/shared/page-header"
 import { AddStockForm } from "@/components/inventory/add-stock-form"
+import { canCreateMaterial } from "@/lib/material-access"
 
 export default async function AddStockPage() {
   const { user, profile } = await getCurrentProfile()
@@ -30,7 +31,7 @@ export default async function AddStockPage() {
     <>
       {header}
       <AddStockForm
-        canCreateMaterial={user?.id === "495f2f28-9a16-43bf-bc46-15cac6dcdb22"}
+        canCreateMaterial={canCreateMaterial(user?.id, profile)}
         materials={materials.map((m) => ({
           id: m.id as string,
           sku: m.sku as string,
