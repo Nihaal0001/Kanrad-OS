@@ -21,6 +21,7 @@ import { askAI, transcribeAudio, synthesizeSpeech, type ChatMessage } from "@/ac
 import { askAgent, executeAgentTool } from "@/actions/ai-agent"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { useMovableChat } from "@/components/shared/use-movable-chat"
 
 // Write tools that require user confirmation before execution
 const WRITE_TOOLS = new Set([
@@ -62,6 +63,7 @@ function BoldText({ text }: { text: string }) {
 
 export function AIChatWidget() {
   const [open, setOpen] = useState(false)
+  const { anchorRef, panelRef, dragHandlers, onKeyDown: onMoveKeyDown, shouldToggle } = useMovableChat(open)
   const [agentMode, setAgentMode] = useState(false)
   const [query, setQuery] = useState("")
   const [chatHistory, setChatHistory] = useState<UIMessage[]>([])
@@ -248,21 +250,22 @@ export function AIChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-24 right-6 z-50 flex flex-col items-end gap-3 max-lg:bottom-[calc(env(safe-area-inset-bottom)+6rem)] max-lg:right-4">
+    <div ref={anchorRef} className="fixed bottom-24 right-6 z-50 h-14 w-14 max-lg:bottom-[calc(env(safe-area-inset-bottom)+6rem)] max-lg:right-4">
       {/* Chat panel */}
       {open && (
         <div
+          ref={panelRef}
           data-responsive-chat=""
           className={cn(
-            "flex flex-col",
+            "fixed bottom-[calc(6rem+4.25rem)] right-6 flex flex-col max-w-[calc(100vw-2rem)]",
             "w-[380px] max-h-[600px] rounded-2xl",
             "border border-border bg-background shadow-2xl",
             "animate-in slide-in-from-bottom-4 fade-in duration-200"
           )}
         >
           {/* Header */}
-          <div className={cn(
-            "flex items-center justify-between rounded-t-2xl border-b border-border px-4 py-3",
+          <div {...dragHandlers} className={cn(
+            "flex touch-none select-none cursor-move items-center justify-between rounded-t-2xl border-b border-border px-4 py-3",
             agentMode
               ? "bg-gradient-to-r from-blue-500/10 via-blue-500/5 to-transparent"
               : "bg-gradient-to-r from-primary/8 via-primary/4 to-transparent"
@@ -318,6 +321,7 @@ export function AIChatWidget() {
                 size="icon"
                 className="h-8 w-8 text-muted-foreground hover:text-foreground"
                 onClick={() => setOpen(false)}
+                aria-label="Close KYRE"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -482,8 +486,13 @@ export function AIChatWidget() {
 
       {/* Fixed FAB — always visible */}
       <button
-        onClick={() => setOpen((v) => !v)}
-        className="relative flex h-14 w-14 shrink-0 select-none items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none"
+        {...dragHandlers}
+        onKeyDown={onMoveKeyDown}
+        onClick={(event) => { if (shouldToggle() || event.detail === 0) setOpen((v) => !v) }}
+        title="Drag to move chat"
+        aria-describedby="kyre-move-hint"
+        aria-expanded={open}
+        className="relative flex h-14 w-14 touch-none cursor-move shrink-0 select-none items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={open ? "Close KYRE" : "Open KYRE"}
       >
         {/* Breathing glow */}
@@ -532,6 +541,7 @@ export function AIChatWidget() {
           }
         `}</style>
       </button>
+      <span id="kyre-move-hint" className="sr-only">Drag to move chat, or use arrow keys when this button is focused. Press Enter or Space to open or close.</span>
     </div>
   )
 }
