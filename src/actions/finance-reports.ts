@@ -45,6 +45,29 @@ async function _getPOPipeline() {
 
 // ===== Finance Dashboard =====
 
+// The overview only needs these two figures. Keep the full report available for
+// report consumers without loading six additional, unused ledgers on this page.
+async function _getFinanceHealthSummary() {
+  const supabase = createAdminClient()
+  const [materials, expenses, purchases] = await Promise.all([
+    supabase.from("materials").select("current_stock, cost_per_unit").eq("is_active", true),
+    supabase.from("expenses").select("receipt_url"),
+    supabase.from("purchase_invoices").select("id").neq("status", "cancelled"),
+  ])
+  for (const result of [materials, expenses, purchases]) {
+    if (result.error) throw new Error(result.error.message)
+  }
+  return {
+    inventoryValue: (materials.data ?? []).reduce(
+      (sum, m) => sum + stockValue({ current_stock: m.current_stock ?? 0, cost_per_unit: m.cost_per_unit ?? 0 }), 0
+    ),
+    auditReadiness: {
+      withDocs: (expenses.data ?? []).filter(e => e.receipt_url).length,
+      total: (expenses.data ?? []).length + (purchases.data ?? []).length,
+    },
+  }
+}
+
 async function _getFinanceDashboard() {
   const supabase = createAdminClient()
 
@@ -495,6 +518,11 @@ export const getPOPipeline = unstable_cache(_getPOPipeline, ["finance-reports-ge
 })
 
 export const getFinanceDashboard = unstable_cache(_getFinanceDashboard, ["finance-reports-getFinanceDashboard"], {
+  tags: FIN_TAGS,
+  revalidate: 60,
+})
+
+export const getFinanceHealthSummary = unstable_cache(_getFinanceHealthSummary, ["finance-reports-getFinanceHealthSummary"], {
   tags: FIN_TAGS,
   revalidate: 60,
 })

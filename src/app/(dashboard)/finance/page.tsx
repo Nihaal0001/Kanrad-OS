@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 import Link from "@/components/portal/link"
 
-import { getFinanceDashboard } from "@/actions/finance-reports"
+import { getFinanceHealthSummary } from "@/actions/finance-reports"
 import { getPOPipeline } from "@/actions/finance-reports"
 import { getFinanceOverview } from "@/actions/finance-overview"
 import { PageHeader } from "@/components/shared/page-header"
@@ -49,7 +49,7 @@ function fmt(n: number) {
 export default async function FinanceDashboardPage() {
   const [overview, dashboard, poPipeline] = await Promise.all([
     getFinanceOverview(),
-    getFinanceDashboard(),
+    getFinanceHealthSummary(),
     getPOPipeline(),
   ])
 

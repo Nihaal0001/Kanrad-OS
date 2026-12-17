@@ -18,22 +18,24 @@ export const getCurrentProfile = cache(async () => {
 
   const supabase = await createClient()
   const fields = "id, full_name, role, avatar_url, department, is_active"
-  const { data: profileByAuthId } = await supabase
+  const { data: profileByAuthId, error: authProfileError } = await supabase
     .from("profiles")
     .select(fields)
     .eq("auth_id", user.id)
     .maybeSingle()
+  if (authProfileError) throw new Error(authProfileError.message)
 
   if (profileByAuthId || !user.email) {
     return { user, profile: profileByAuthId?.is_active === false ? null : profileByAuthId }
   }
 
   // One-time fallback for older profiles that predate auth_id linking.
-  const { data: profileByEmail } = await supabase
+  const { data: profileByEmail, error: emailProfileError } = await supabase
     .from("profiles")
     .select(fields)
     .eq("email", user.email)
     .maybeSingle()
+  if (emailProfileError) throw new Error(emailProfileError.message)
 
   if (profileByEmail && profileByEmail.is_active !== false) {
     await supabase

@@ -11,9 +11,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const authPromise = getCurrentProfile()
-  const unreadCountPromise = getUnreadCount()
-  const { user, profile } = await authPromise
+  const { user, profile } = await getCurrentProfile()
 
   if (!user) {
     return redirectTo("/auth/login")
@@ -35,22 +33,28 @@ export default async function DashboardLayout({
 
   const role = profile?.role ?? "worker"
   // Admins get full access via role; non-admins use their department field directly
-  let allowedPermissions: string[]
-  if (role === "admin") {
-    allowedPermissions = await getRolePermissions(role)
-  } else {
-    const dept = profile?.department ?? ""
-    allowedPermissions = dept ? dept.split(",").map((d: string) => d.trim()).filter(Boolean) : await getRolePermissions(role)
-  }
-
-  const unreadCount = await unreadCountPromise
   const supabase = await createClient()
-  const { data: otherProfile } = await runInPortal(portal === "cooker" ? "houseware" : "cooker", () => supabase
-    .from("profiles")
-    .select("id")
-    .eq("auth_id", user.id)
-    .eq("is_active", true)
-    .maybeSingle())
+  const dept = profile.department ?? ""
+  // Independent reads must not add three network round trips to every page.
+  // Keep permission handling unchanged; optional badge/switcher failures don't block work.
+  const [allowedPermissions, unreadCount, otherProfile] = await Promise.all([
+    role !== "admin" && dept
+      ? Promise.resolve(dept.split(",").map((d: string) => d.trim()).filter(Boolean))
+      : getRolePermissions(role),
+    getUnreadCount().catch(error => {
+      console.error("Could not load notification count", error)
+      return 0
+    }),
+    runInPortal(portal === "cooker" ? "houseware" : "cooker", async () => {
+      const { data, error } = await supabase.from("profiles").select("id")
+        .eq("auth_id", user.id).eq("is_active", true).maybeSingle()
+      if (error) throw error
+      return data
+    }).catch(error => {
+      console.error("Could not check other section access", error)
+      return null
+    }),
+  ])
 
   return (
     <DashboardShell

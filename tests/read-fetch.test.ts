@@ -80,3 +80,38 @@ test("HEAD reads retry and Request methods are respected", async () => {
   assert.equal((await fetchReadWithRetry(new Request(url, { method: "POST" }), undefined, fetcher, pause)).status, 503)
   assert.equal(calls, 1)
 })
+
+test("a hung read times out without retrying, while writes keep their original signal", async () => {
+  let calls = 0
+  const fetcher: typeof fetch = async (_, init) => new Promise((resolve, reject) => {
+    calls++
+    const timer = setTimeout(() => resolve(new Response("too late")), 200)
+    init?.signal?.addEventListener("abort", () => { clearTimeout(timer); reject(init.signal?.reason) }, { once: true })
+  })
+  await assert.rejects(fetchReadWithRetry(url, undefined, fetcher, pause, 10), { name: "TimeoutError" })
+  assert.equal(calls, 1)
+  const signal = new AbortController().signal
+  const init = { method: "POST", signal }
+  await fetchReadWithRetry(url, init, async (_, received) => {
+    assert.equal(received, init)
+    return new Response(null)
+  }, pause, 10)
+})
+
+test("the deadline is shared by retries and caller cancellation still stops reads", async () => {
+  let calls = 0
+  await assert.rejects(fetchReadWithRetry(url, undefined, async () => {
+    calls++
+    return new Response(null, { status: 503 })
+  }, () => new Promise(resolve => setTimeout(resolve, 40)), 10), { name: "TimeoutError" })
+  assert.equal(calls, 1)
+
+  const controller = new AbortController()
+  const reading = fetchReadWithRetry(url, { signal: controller.signal }, async (_, init) => new Promise((_, reject) => {
+    calls++
+    init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true })
+  }), pause)
+  controller.abort()
+  await assert.rejects(reading, { name: "AbortError" })
+  assert.equal(calls, 2)
+})

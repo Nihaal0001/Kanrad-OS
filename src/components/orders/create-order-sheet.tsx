@@ -5,11 +5,12 @@ import { useTransition } from "react"
 import { useRouter } from "@/lib/portal/navigation"
 import { useForm, useFieldArray, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Plus, Trash2 } from "lucide-react"
+import { Loader2, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { orderSchema, type OrderFormData } from "@/lib/validators/order"
 import { createOrder } from "@/actions/orders"
+import { getOrderFormOptions } from "@/actions/order-form-options"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -31,24 +32,14 @@ import { saveFailureMessage } from "@/lib/save-feedback"
 import { useUnsavedChanges } from "@/components/shared/use-unsaved-changes"
 import { GstRateField } from "@/components/orders/gst-rate-field"
 
-interface BomProduct {
-  id: string
-  name: string
-  sku: string
-  materialCost: number
-}
-
-interface Props {
-  customers: Array<{ id: string; name: string; company: string | null; payment_terms?: number | null }>
-  products?: BomProduct[]
-}
-
 function fmt(n: number) {
   return n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-export function CreateOrderSheet({ customers, products = [] }: Props) {
+export function CreateOrderSheet() {
   const router = useRouter()
+  const [{ customers, products }, setOptions] = useState<Awaited<ReturnType<typeof getOrderFormOptions>>>({ customers: [], products: [] })
+  const [loadingOptions, setLoadingOptions] = useState(false)
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -83,18 +74,28 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
     }
   }
 
-  function handleOpen() {
-    form.reset({
-      customer_id: "",
-      description: "",
-      deadline: "",
-      priority: "normal",
-      gst_rate: 18,
-      payment_terms: 30,
-      notes: "",
-      items: [{ product_variant: "", size: "", color: "", quantity: 1, unit_price: 0, hsn_code: "", thickness_mm: null }],
-    })
-    setOpen(true)
+  async function handleOpen() {
+    if (loadingOptions) return
+    setLoadingOptions(true)
+    try {
+      const options = await getOrderFormOptions()
+      setOptions(options)
+      form.reset({
+        customer_id: "",
+        description: "",
+        deadline: "",
+        priority: "normal",
+        gst_rate: 18,
+        payment_terms: 30,
+        notes: "",
+        items: [{ product_variant: "", size: "", color: "", quantity: 1, unit_price: 0, hsn_code: "", thickness_mm: null }],
+      })
+      setOpen(true)
+    } catch {
+      toast.error("Could not load order options. Please try New Order again.")
+    } finally {
+      setLoadingOptions(false)
+    }
   }
 
   function onSubmit(data: OrderFormData, asDraft?: boolean) {
@@ -116,8 +117,8 @@ export function CreateOrderSheet({ customers, products = [] }: Props) {
 
   return (
     <>
-      <Button onClick={handleOpen}>
-        <Plus className="h-4 w-4" />
+      <Button onClick={handleOpen} disabled={loadingOptions} aria-busy={loadingOptions}>
+        {loadingOptions ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
         New Order
       </Button>
 
