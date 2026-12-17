@@ -6,7 +6,7 @@ export async function POST() {
   // Clear all Supabase session cookies
   const allCookies = cookieStore.getAll()
   for (const cookie of allCookies) {
-    if (cookie.name.startsWith("sb-")) {
+    if (cookie.name.startsWith("sb-") || cookie.name.startsWith("kp_geo_") || cookie.name.startsWith("kp_access_")) {
       cookieStore.delete(cookie.name)
     }
   }

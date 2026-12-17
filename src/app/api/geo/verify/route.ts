@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getPortal } from "@/lib/portal/server"
-import { geoCookieName, makeGeoToken, GEO_TTL_SECONDS } from "@/lib/portal/access-cookie"
+import { geoCookieName, makeGeoToken, hasValidGeoToken, loginSessionId, GEO_COOKIE_MAX_AGE_SECONDS } from "@/lib/portal/access-cookie"
 import { checkInsideFactory, isGateActive, type FactoryLocation } from "@/lib/geo-gate"
 import { logAudit } from "@/actions/audit"
 
@@ -12,12 +12,18 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401 })
+  const { data: { session } } = await supabase.auth.getSession()
+  const sessionId = loginSessionId(session?.access_token, user.id)
+  if (!sessionId) return NextResponse.json({ ok: false, error: "Please sign in again to verify your login session." }, { status: 401 })
 
   const portal = await getPortal()
+  if (await hasValidGeoToken(request.cookies.get(geoCookieName(portal))?.value, user.id, portal, sessionId)) {
+    return NextResponse.json({ ok: true })
+  }
   const issue = async () => {
     const res = NextResponse.json({ ok: true })
-    res.cookies.set(geoCookieName(portal), await makeGeoToken(user.id, portal), {
-      httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: GEO_TTL_SECONDS,
+    res.cookies.set(geoCookieName(portal), await makeGeoToken(user.id, portal, sessionId), {
+      httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: GEO_COOKIE_MAX_AGE_SECONDS,
     })
     return res
   }

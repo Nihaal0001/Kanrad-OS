@@ -28,20 +28,33 @@ export async function hasValidAccessToken(token: string | undefined, userId: str
 }
 
 // ---- Factory-location token ------------------------------------------------------------------
-// Staff who are not admins may only use the ERP from inside the factory. A short-lived signed token
-// says "this login was verified inside the factory (or is an admin) recently". The proxy refuses
-// every request without a valid one, so the check is enforced on the server, not in the page.
-export const GEO_TTL_SECONDS = 600
+// Verify the factory location once per login, not every ten minutes. The proof is
+// bound to Supabase's stable session_id (unchanged by access-token refresh).
+// Auth and portal membership are still checked independently on every request.
+// This is cookie retention, NOT an authorization lifetime: a new login cannot reuse it.
+export const GEO_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60
 export const geoCookieName = (portal: string) => `kp_geo_${portal}`
 
-export async function makeGeoToken(userId: string, portal: string): Promise<string> {
-  const exp = Math.floor(Date.now() / 1000) + GEO_TTL_SECONDS
-  return `${exp}.${await sign(`geo|${userId}|${portal}|${exp}`)}`
+/** Only use AFTER auth.getUser() verifies the current user; this does not verify a JWT. */
+export function loginSessionId(accessToken: string | undefined, userId: string): string | null {
+  try {
+    const payload = accessToken?.split(".")[1]
+    if (!payload) return null
+    const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")))
+    return claims.sub === userId && typeof claims.session_id === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(claims.session_id)
+      ? claims.session_id : null
+  } catch {
+    return null
+  }
 }
 
-export async function hasValidGeoToken(token: string | undefined, userId: string, portal: string): Promise<boolean> {
-  if (!token || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false
-  const [exp, mac] = token.split(".")
-  if (!exp || !mac || Number(exp) < Math.floor(Date.now() / 1000)) return false
-  return (await sign(`geo|${userId}|${portal}|${exp}`)) === mac
+export async function makeGeoToken(userId: string, portal: string, sessionId: string): Promise<string> {
+  if (!sessionId || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Cannot issue location proof without a login session and signing key")
+  return `3.${await sign(`geo3|${userId}|${portal}|${sessionId}`)}`
+}
+
+export async function hasValidGeoToken(token: string | undefined, userId: string, portal: string, sessionId: string | null): Promise<boolean> {
+  if (!token || !sessionId || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false
+  return token === await makeGeoToken(userId, portal, sessionId)
 }

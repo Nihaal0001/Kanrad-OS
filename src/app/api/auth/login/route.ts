@@ -28,6 +28,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 401 })
   }
 
+  // A fresh login must not inherit location or membership proofs from a prior login.
+  for (const cookie of cookieStore.getAll()) {
+    if (cookie.name.startsWith("kp_geo_") || cookie.name.startsWith("kp_access_")) cookieStore.delete(cookie.name)
+  }
+
   const requestedPortal = await getPortal()
   const lookup = (schema: "public" | "cooker") => supabase
     .schema(schema)
