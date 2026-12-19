@@ -56,7 +56,7 @@ export async function getWarehouseItems(filters?: { status?: string; location?: 
       return items.map((i) => ({
         ...i,
         master_cartons: ratios.has(i.item_name) ? Math.round(i.quantity * ratios.get(i.item_name)! * 1000) / 1000 : null,
-        brand: (i.sku && brandBySku.get(i.sku)) || "Unbranded",
+        brand: i.opening_brand || (i.sku && brandBySku.get(i.sku)) || "Unbranded",
         order_number: i.order_id ? orderNumberById.get(i.order_id) ?? null : null,
       }))
     },

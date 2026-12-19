@@ -6,6 +6,9 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { WarehouseTable } from "@/components/warehouse/warehouse-table"
 import { WarehouseDispatchesList } from "@/components/warehouse/warehouse-dispatches-list"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { FgOpeningDialog } from "@/components/warehouse/fg-opening-dialog"
+import { getCurrentProfile } from "@/lib/auth-context"
+import { getPortal } from "@/lib/portal/server"
 
 export default async function WarehousePage() {
   const [items, locations, dispatches] = await Promise.all([
@@ -13,6 +16,8 @@ export default async function WarehousePage() {
     getWarehouseLocations(),
     getWarehouseDispatches(),
   ])
+  const { profile } = await getCurrentProfile()
+  const section = (await getPortal()) === "cooker" ? "Cookers" : "Houseware"
 
   return (
     <>
@@ -20,7 +25,9 @@ export default async function WarehousePage() {
         title="Warehouse"
         description="Finished goods, synced automatically from production output — location, quantity, and dispatch status"
         breadcrumbs={[{ label: "Warehouse" }]}
-      />
+      >
+        {profile?.role === "admin" && <FgOpeningDialog section={section} />}
+      </PageHeader>
 
       <Tabs defaultValue="inventory">
         <TabsList>
